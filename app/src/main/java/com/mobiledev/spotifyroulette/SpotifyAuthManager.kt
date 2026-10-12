@@ -7,6 +7,9 @@ import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
 
+// Object for handling Spotify authentication.
+// Keyword "object" instead of "class" makes this a singleton. There will only be one
+// SpotifyAuthManager in the entire app.
 object SpotifyAuthManager {
     private const val TAG = "SpotifyAuth"
 
