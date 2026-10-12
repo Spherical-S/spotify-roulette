@@ -1,6 +1,5 @@
-package com.mobiledev.spotifyroulette
+package com.mobiledev.spotifyroulette.spotify
 
-import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.spotify.android.appremote.api.ConnectionParams

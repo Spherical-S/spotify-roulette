@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 import android.util.Log;
 import android.widget.Button
+import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
 
 class MainActivity : AppCompatActivity() {
 

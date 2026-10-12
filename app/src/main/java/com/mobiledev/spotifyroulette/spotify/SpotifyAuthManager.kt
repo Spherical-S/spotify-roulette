@@ -1,4 +1,4 @@
-package com.mobiledev.spotifyroulette
+package com.mobiledev.spotifyroulette.spotify
 
 import android.app.Activity
 import android.content.Intent
@@ -6,6 +6,9 @@ import android.util.Log
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 // Object for handling Spotify authentication.
 // Keyword "object" instead of "class" makes this a singleton. There will only be one
@@ -46,6 +49,11 @@ object SpotifyAuthManager {
                     accessToken = response.accessToken
                     Log.i(TAG, "Auth success -> Received access token")
                     result = AuthResult.SUCCESS
+
+                    // Start an async coroutine to fetch profile data to populate the current user object
+                    CoroutineScope(Dispatchers.IO).launch {
+                        CurrentUser.populateData()
+                    }
                 }
                 AuthorizationResponse.Type.ERROR -> {
                     Log.d(TAG, "Auth error")
