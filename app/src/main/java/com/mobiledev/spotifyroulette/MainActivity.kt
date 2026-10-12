@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 import android.util.Log;
 import android.widget.Button
+import android.widget.Toast
 import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
 
 class MainActivity : AppCompatActivity() {
@@ -28,11 +29,15 @@ class MainActivity : AppCompatActivity() {
         when (SpotifyAuthManager.handleResult(requestCode, resultCode, intent)) {
             SpotifyAuthManager.AuthResult.SUCCESS -> {
                 Log.i(TAG, "Received success from SpotifyAuthManager")
+                val intent = Intent(this, HomeScreenActivity::class.java)
+                startActivity(intent)
+                finish()
             }
             SpotifyAuthManager.AuthResult.ERROR -> {
                 Log.d(TAG, "Received error from SpotifyAuthManager")
+                Toast.makeText(this, "Login failed, please try again later.", Toast.LENGTH_LONG).show()
             }
-            SpotifyAuthManager.AuthResult.EMPTY -> {
+            SpotifyAuthManager.AuthResult.EMPTY -> { // User likely cancelled login
                 Log.d(TAG, "Received empty state from SpotifyAuthManager")
             }
         }

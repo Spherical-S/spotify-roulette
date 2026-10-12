@@ -6,9 +6,7 @@ import android.util.Log
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 // Object for handling Spotify authentication.
 // Keyword "object" instead of "class" makes this a singleton. There will only be one
@@ -50,8 +48,9 @@ object SpotifyAuthManager {
                     Log.i(TAG, "Auth success -> Received access token")
                     result = AuthResult.SUCCESS
 
-                    // Start an async coroutine to fetch profile data to populate the current user object
-                    CoroutineScope(Dispatchers.IO).launch {
+                    // Fetch profile data to populate the current user object
+                    // Need to block the thread and wait for this since its async
+                    runBlocking {
                         CurrentUser.populateData()
                     }
                 }

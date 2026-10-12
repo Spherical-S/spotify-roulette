@@ -29,6 +29,11 @@
         </activity>
 
         <activity
+            android:name=".HomeScreenActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"
             android:exported="true">
             <intent-filter>
