@@ -19,6 +19,7 @@ object CurrentUser {
         private set
 
     suspend fun populateData() {
+        Log.d(TAG, "Starting data population")
         try {
             val profileData = SpotifyWebClient.apiService.getCurrentUserProfile()
 
@@ -26,6 +27,8 @@ object CurrentUser {
             displayName = profileData.displayName
             profilePicUrl = profileData.images.firstOrNull()?.url
             isPremium = profileData.product == "premium"
+
+            Log.i(TAG, "Logged in as $displayName")
 
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching profile data")

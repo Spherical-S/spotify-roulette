@@ -18,6 +18,15 @@ object SpotifyAuthManager {
     var accessToken: String? = null
         private set
 
+    var refreshToken: String? = null
+        private set
+
+    var expiryTime: Int? = null
+        private set
+
+    var authCode: String? = null
+        private set
+
     // Enum used to represent the three possible auth result states
     enum class AuthResult {
         SUCCESS, ERROR, EMPTY
@@ -28,7 +37,7 @@ object SpotifyAuthManager {
     fun startLogin(activity: Activity) {
         val request = AuthorizationRequest.Builder(
             SpotifyConfig.CLIENT_ID,
-            AuthorizationResponse.Type.TOKEN,
+            AuthorizationResponse.Type.CODE,
             SpotifyConfig.REDIRECT_URI
         ).setScopes(SpotifyConfig.SCOPES).build()
 
@@ -43,16 +52,23 @@ object SpotifyAuthManager {
         if (requestCode == SpotifyConfig.AUTH_REQUEST_CODE) {
             val response = AuthorizationClient.getResponse(resultCode, intent)
             when (response.type) {
-                AuthorizationResponse.Type.TOKEN -> {
-                    accessToken = response.accessToken
-                    Log.i(TAG, "Auth success -> Received access token")
-                    result = AuthResult.SUCCESS
+                AuthorizationResponse.Type.CODE -> {
+                    authCode = response.code
+                    Log.i(TAG, "Received auth code")
+                    Log.d(TAG, "Code: $authCode")
 
                     // Fetch profile data to populate the current user object
                     // Need to block the thread and wait for this since its async
                     runBlocking {
+                        val authData = SpotifyWebClient.authService.getAccessTokenFromCode()
+                        accessToken = authData.accessToken
+                        refreshToken = authData.refreshToken
+                        expiryTime = authData.expiresIn
+
                         CurrentUser.populateData()
                     }
+
+                    result = AuthResult.SUCCESS
                 }
                 AuthorizationResponse.Type.ERROR -> {
                     Log.d(TAG, "Auth error")
