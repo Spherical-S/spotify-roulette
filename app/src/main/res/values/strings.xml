@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Spotify Roulette</string>
+    <string name="login_page_slogan">Think you know your friends?</string>
+    <string name="game_title">Spotify Roulette</string>
+    <string name="button_log_in_prompt">Log in with Spotify</string>
+    <string name="logged_in_as">Logged in as: %1$s</string>
 </resources>
