@@ -7,6 +7,7 @@ import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
 import kotlinx.coroutines.runBlocking
+import kotlin.math.exp
 
 // Object for handling Spotify authentication.
 // Keyword "object" instead of "class" makes this a singleton. There will only be one
@@ -62,16 +63,17 @@ object SpotifyAuthManager {
                     // Fetch profile data to populate the current user object
                     // Need to block the thread and wait for this since its async
                     runBlocking {
-                        val authData = SpotifyWebClient.authService.getAccessTokenFromCode()
-                        accessToken = authData.accessToken
-                        refreshToken = authData.refreshToken
-                        expiryTime = authData.expiresIn
+                        val response = SpotifyWebClient.authService.getAccessTokenFromCode(
+                            code = authCode!!,
+                            redirectUri = SpotifyConfig.REDIRECT_URI
+                        )
 
-                        try {
-                            CurrentUser.populateData()
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error populating user data")
-                            exchangeSuccess = false
+                        if (response.isSuccessful) {
+                            val authData = response.body()
+                            accessToken = authData?.accessToken
+                            refreshToken = authData?.refreshToken
+                            expiryTime = authData?.expiresIn
+                            exchangeSuccess = CurrentUser.populateData()
                         }
                     }
 
@@ -87,6 +89,28 @@ object SpotifyAuthManager {
         }
 
         return result
+    }
+
+    suspend fun refreshAccessToken(): Boolean {
+        try {
+            val response = SpotifyWebClient.authService.getRefreshedAccessToken(
+                refreshToken = refreshToken!!
+            )
+
+            if (response.isSuccessful) {
+                val authData = response.body()
+                accessToken = authData?.accessToken
+                expiryTime = authData?.expiresIn
+                refreshToken = authData?.refreshToken ?: refreshToken
+                return true
+            }
+            return false
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Error refreshing access token")
+            Log.e(TAG, e.toString())
+            return false
+        }
     }
 
     // Clear the access token

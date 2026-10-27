@@ -1,9 +1,6 @@
 package com.mobiledev.spotifyroulette.spotify
 
-import android.app.Activity
-import android.content.Intent
 import android.util.Log
-import com.mobiledev.spotifyroulette.activityPages.MainActivity
 
 // Information about the currently logged-in user
 object CurrentUser {
@@ -21,22 +18,29 @@ object CurrentUser {
     var isPremium: Boolean? = null
         private set
 
-    suspend fun populateData() {
+    suspend fun populateData(): Boolean {
         Log.d(TAG, "Starting data population")
         try {
-            val profileData = SpotifyWebClient.apiService.getCurrentUserProfile()
+            val response = SpotifyWebClient.apiService.getCurrentUserProfile()
 
-            id = profileData.id
-            displayName = profileData.displayName
-            profilePicUrl = profileData.images.firstOrNull()?.url
-            isPremium = profileData.product == "premium"
+            if (response.isSuccessful){
+                val profileData = response.body()
+                id = profileData?.id
+                displayName = profileData?.displayName
+                profilePicUrl = profileData?.images?.firstOrNull()?.url
+                isPremium = profileData?.product == "premium"
 
-            Log.i(TAG, "Logged in as $displayName")
+                Log.i(TAG, "Logged in as $displayName")
+                return true
+            } else {
+                Log.d(TAG, "Received unsuccessful response when fetching profile data")
+                return false
+            }
 
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching profile data")
             Log.e(TAG, e.message.toString())
-            throw IllegalStateException("Failed to fetch user profile data via web API call.")
+            return false
         }
     }
 

@@ -33,16 +33,9 @@ object SpotifyWebClient {
         val authorizationRaw = SpotifyConfig.CLIENT_ID + ':' + SpotifyConfig.CLIENT_SECRET
         val encodedString = Base64.encode(authorizationRaw.encodeToByteArray())
 
-        val form: RequestBody = FormBody.Builder()
-            .add("code", SpotifyAuthManager.authCode.toString())
-            .add("redirect_uri", SpotifyConfig.REDIRECT_URI)
-            .add("grant_type", "authorization_code")
-            .build()
-
         val authenticatedRequest = originalRequest.newBuilder()
             .header("Authorization", "Basic $encodedString")
             .header("content-type", "application/x-www-form-urlencoded")
-            .post(form)
             .build()
 
         chain.proceed(authenticatedRequest)
