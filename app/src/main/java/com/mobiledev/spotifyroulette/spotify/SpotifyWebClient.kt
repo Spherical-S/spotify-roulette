@@ -1,9 +1,7 @@
 package com.mobiledev.spotifyroulette.spotify
 
-import okhttp3.FormBody
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.RequestBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import kotlin.io.encoding.Base64
@@ -44,6 +42,7 @@ object SpotifyWebClient {
     // Build the http clients
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(webInterceptor)
+        .authenticator(SpotifyAuthManager)
         .build()
 
     private val okHttpAuthClient = OkHttpClient.Builder()

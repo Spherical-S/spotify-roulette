@@ -7,12 +7,15 @@ import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
 import kotlinx.coroutines.runBlocking
-import kotlin.math.exp
+import okhttp3.Authenticator
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.Route
 
 // Object for handling Spotify authentication.
 // Keyword "object" instead of "class" makes this a singleton. There will only be one
 // SpotifyAuthManager in the entire app.
-object SpotifyAuthManager {
+object SpotifyAuthManager : Authenticator {
     private const val TAG = "SpotifyAuth"
 
     // accessToken for API calls. private set makes it read only for external classes
@@ -25,12 +28,55 @@ object SpotifyAuthManager {
     var expiryTime: Int? = null
         private set
 
+    var expiresAt: Long? = null
+        private set
+
     var authCode: String? = null
         private set
 
     // Enum used to represent the three possible auth result states
     enum class AuthResult {
         SUCCESS, ERROR, EMPTY
+    }
+
+    fun isTokenExpired(): Boolean {
+        val expiry = expiresAt ?: return true
+        return System.currentTimeMillis() >= (expiry - 60_000)
+    }
+
+    // Automatically called on any 401 Unauthorized web API requests
+    override fun authenticate(route: Route?, response: Response): Request? {
+        // Prevent infinite retry loops
+        if (response.priorResponse != null) {
+            return null
+        }
+
+        synchronized(this) {
+            val currentToken = accessToken
+            val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ")
+
+            // If another thread already refreshed the token while this request was waiting
+            if (currentToken != null && currentToken != requestToken) {
+                return response.request.newBuilder()
+                    .header("Authorization", "Bearer $currentToken")
+                    .build()
+            }
+
+            val refreshed = runBlocking {
+                refreshAccessToken()
+            }
+
+            if (refreshed) {
+                val newToken = accessToken ?: return null
+                return response.request.newBuilder()
+                    .header("Authorization", "Bearer $newToken")
+                    .build()
+            } else {
+                Log.d(TAG, "Failed to automatically refresh auth token!")
+                logout()
+                return null
+            }
+        }
     }
 
     // Open Spotify's auth activity, sends to either the Spotify app if installed or a web browser to log in
@@ -73,6 +119,9 @@ object SpotifyAuthManager {
                             accessToken = authData?.accessToken
                             refreshToken = authData?.refreshToken
                             expiryTime = authData?.expiresIn
+                            if (authData?.expiresIn != null) {
+                                expiresAt = System.currentTimeMillis() + (expiryTime!! * 1000L)
+                            }
                             exchangeSuccess = CurrentUser.populateData()
                         }
                     }
@@ -92,18 +141,24 @@ object SpotifyAuthManager {
     }
 
     suspend fun refreshAccessToken(): Boolean {
+        val currentRefreshToken = refreshToken ?: return false
         try {
             val response = SpotifyWebClient.authService.getRefreshedAccessToken(
-                refreshToken = refreshToken!!
+                refreshToken = currentRefreshToken
             )
 
             if (response.isSuccessful) {
                 val authData = response.body()
                 accessToken = authData?.accessToken
                 expiryTime = authData?.expiresIn
-                refreshToken = authData?.refreshToken ?: refreshToken
+                if (authData?.expiresIn != null) {
+                    expiresAt = System.currentTimeMillis() + (authData.expiresIn * 1000L)
+                }
+                refreshToken = authData?.refreshToken ?: currentRefreshToken
+                Log.i(TAG, "Successfully refreshed access token")
                 return true
             }
+            Log.e(TAG, "Failed to refresh token: ${response.code()}")
             return false
 
         } catch (e: Exception) {
@@ -118,6 +173,7 @@ object SpotifyAuthManager {
         accessToken = null
         refreshToken = null
         expiryTime = null
+        expiresAt = null
         authCode = null
         CurrentUser.clearLoggedInUserData()
     }
