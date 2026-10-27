@@ -38,15 +38,15 @@ object SpotifyAuthManager {
         val request = AuthorizationRequest.Builder(
             SpotifyConfig.CLIENT_ID,
             AuthorizationResponse.Type.CODE,
-            SpotifyConfig.REDIRECT_URI
-        ).setScopes(SpotifyConfig.SCOPES).build()
+            SpotifyConfig.REDIRECT_URI,
+        ).setScopes(SpotifyConfig.SCOPES).setShowDialog(true).build()
 
         AuthorizationClient.openLoginActivity(activity, SpotifyConfig.AUTH_REQUEST_CODE, request)
     }
 
     // Caller lets the auth manager parse the results and set the access token, then returns the
     // state of the auth back to the caller
-    fun handleResult(requestCode: Int, resultCode: Int, intent: Intent?): AuthResult {
+    fun handleResult(activity: Activity, requestCode: Int, resultCode: Int, intent: Intent?): AuthResult {
         var result = AuthResult.EMPTY
 
         if (requestCode == SpotifyConfig.AUTH_REQUEST_CODE) {
@@ -57,6 +57,8 @@ object SpotifyAuthManager {
                     Log.i(TAG, "Received auth code")
                     Log.d(TAG, "Code: $authCode")
 
+                    var exchangeSuccess = true
+
                     // Fetch profile data to populate the current user object
                     // Need to block the thread and wait for this since its async
                     runBlocking {
@@ -65,10 +67,15 @@ object SpotifyAuthManager {
                         refreshToken = authData.refreshToken
                         expiryTime = authData.expiresIn
 
-                        CurrentUser.populateData()
+                        try {
+                            CurrentUser.populateData()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error populating user data")
+                            exchangeSuccess = false
+                        }
                     }
 
-                    result = AuthResult.SUCCESS
+                    result = if (exchangeSuccess) AuthResult.SUCCESS else AuthResult.ERROR
                 }
                 AuthorizationResponse.Type.ERROR -> {
                     Log.d(TAG, "Auth error")
@@ -85,5 +92,9 @@ object SpotifyAuthManager {
     // Clear the access token
     fun logout() {
         accessToken = null
+        refreshToken = null
+        expiryTime = null
+        authCode = null
+        CurrentUser.clearLoggedInUserData()
     }
 }

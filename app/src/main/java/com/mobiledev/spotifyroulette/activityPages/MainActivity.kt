@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, intent)
 
         // Call the Spotify auth manager to process the results
-        when (SpotifyAuthManager.handleResult(requestCode, resultCode, intent)) {
+        when (SpotifyAuthManager.handleResult(this, requestCode, resultCode, intent)) {
             SpotifyAuthManager.AuthResult.SUCCESS -> {
                 Log.i(TAG, "Received success from SpotifyAuthManager")
                 val intent = Intent(this, HomeScreenActivity::class.java)

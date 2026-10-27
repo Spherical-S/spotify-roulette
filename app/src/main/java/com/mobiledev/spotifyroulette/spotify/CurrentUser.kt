@@ -1,6 +1,9 @@
 package com.mobiledev.spotifyroulette.spotify
 
+import android.app.Activity
+import android.content.Intent
 import android.util.Log
+import com.mobiledev.spotifyroulette.activityPages.MainActivity
 
 // Information about the currently logged-in user
 object CurrentUser {
@@ -33,6 +36,14 @@ object CurrentUser {
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching profile data")
             Log.e(TAG, e.message.toString())
+            throw IllegalStateException("Failed to fetch user profile data via web API call.")
         }
+    }
+
+    fun clearLoggedInUserData() {
+        id = null
+        displayName = null
+        profilePicUrl = null
+        isPremium = null
     }
 }
