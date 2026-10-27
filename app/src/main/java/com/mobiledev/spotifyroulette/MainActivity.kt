@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 
-import android.util.Log;
+import android.util.Log
 import android.widget.Button
 import android.widget.Toast
 import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager

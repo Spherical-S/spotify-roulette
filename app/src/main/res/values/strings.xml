@@ -4,4 +4,6 @@
     <string name="game_title">Spotify Roulette</string>
     <string name="button_log_in_prompt">Log in with Spotify</string>
     <string name="logged_in_as">Logged in as: %1$s</string>
+    <string name="join_lobby">Join Lobby</string>
+    <string name="create_host_lobby">Create / Host Lobby</string>
 </resources>
