@@ -1,6 +1,7 @@
 package com.mobiledev.spotifyroulette.activityPages
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,7 @@ import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.LobbyManager
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
+import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
 
 class HomeScreenActivity : AppCompatActivity() {
 
@@ -86,12 +88,21 @@ class HomeScreenActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.userNameText).text =
             getString(R.string.logged_in_as, userName)
 
+        findViewById<Button>(R.id.logoutButton).setOnClickListener {
+            Log.i(TAG, "Starting log out process")
+            SpotifyAuthManager.logout(this)
+            lobbyManager.stopAdvertising()
+            lobbyManager.stopDiscovery()
+            val intent = Intent(this, MainActivity::class.java)
+            startActivity(intent)
+            finish()
+        }
+
         findViewById<Button>(R.id.btnHostLobby).setOnClickListener {
             withNearbyPermissions {
                 lobbyManager.startAdvertising(connectionLifecycleCallback)
                 Toast.makeText(this, "Hosting lobby... Waiting for players", Toast.LENGTH_SHORT).show()
             }
-
         }
 
         findViewById<Button>(R.id.btnJoinLobby).setOnClickListener {
