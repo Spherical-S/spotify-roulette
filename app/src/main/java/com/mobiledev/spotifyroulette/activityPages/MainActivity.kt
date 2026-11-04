@@ -17,6 +17,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Attempt to auto log in if the user previously logged in before and the session is not expired
         lifecycleScope.launch {
             if (SpotifyAuthManager.tryAutoLogin(this@MainActivity)) {
                 Log.i(TAG, "Auto login successful")

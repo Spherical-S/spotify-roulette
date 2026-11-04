@@ -46,6 +46,7 @@ object SpotifyAuthManager : Authenticator {
         SUCCESS, ERROR, EMPTY
     }
 
+    // Saves auth data so we can auto log in the next time the app is opened
     private fun saveSession(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit {
@@ -55,17 +56,19 @@ object SpotifyAuthManager : Authenticator {
         }
     }
 
+    // Clears saved auth data
     private fun clearSession(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit { clear() }
     }
 
+    // Check if the token is expired by comparing the current time with the expiresAt
     fun isTokenExpired(): Boolean {
         val expiry = expiresAt ?: return true
         return System.currentTimeMillis() >= (expiry - 60_000)
     }
 
-    // Automatically called on any 401 Unauthorized web API requests
+    // Automatically called on any 401 Unauthorized web API requests to refresh auth token
     override fun authenticate(route: Route?, response: Response): Request? {
         // Prevent infinite retry loops
         if (response.priorResponse != null) {
@@ -164,6 +167,7 @@ object SpotifyAuthManager : Authenticator {
         return result
     }
 
+    // Call spotify API to get a new access token when the current one expires
     suspend fun refreshAccessToken(context: Context? = null): Boolean {
         val currentRefreshToken = refreshToken ?: return false
         try {
@@ -193,6 +197,7 @@ object SpotifyAuthManager : Authenticator {
         }
     }
 
+    // Called on start up to auto log in if previously logged in and token is still valid (not expired)
     suspend fun tryAutoLogin(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedRefreshToken = prefs.getString(KEY_REFRESH_TOKEN, null) ?: return false
@@ -218,7 +223,7 @@ object SpotifyAuthManager : Authenticator {
         return true
     }
 
-    // Clear the access token
+    // Clear the access token, current user data, and saved auth data
     fun logout(context: Context? = null) {
         accessToken = null
         refreshToken = null

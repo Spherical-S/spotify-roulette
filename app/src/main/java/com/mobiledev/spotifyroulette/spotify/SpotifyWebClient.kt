@@ -25,6 +25,7 @@ object SpotifyWebClient {
         chain.proceed(authenticatedRequest)
     }
 
+    // Automatically attach client ID and secret to auth requests
     private val authInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
 
@@ -42,7 +43,7 @@ object SpotifyWebClient {
     // Build the http clients
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(webInterceptor)
-        .authenticator(SpotifyAuthManager)
+        .authenticator(SpotifyAuthManager) // Automatically refresh auth token using SpotifyAuthManagers authenticate method
         .build()
 
     private val okHttpAuthClient = OkHttpClient.Builder()

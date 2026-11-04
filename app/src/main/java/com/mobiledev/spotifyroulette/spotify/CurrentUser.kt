@@ -18,6 +18,7 @@ object CurrentUser {
     var isPremium: Boolean? = null
         private set
 
+    // Call web API to get the user's profile data
     suspend fun populateData(): Boolean {
         Log.d(TAG, "Starting data population")
         try {
@@ -44,6 +45,7 @@ object CurrentUser {
         }
     }
 
+    // Clear user data to log them out
     fun clearLoggedInUserData() {
         id = null
         displayName = null
