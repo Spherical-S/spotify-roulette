@@ -1,8 +1,10 @@
 package com.mobiledev.spotifyroulette.spotify
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.edit
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
@@ -17,6 +19,11 @@ import okhttp3.Route
 // SpotifyAuthManager in the entire app.
 object SpotifyAuthManager : Authenticator {
     private const val TAG = "SpotifyAuth"
+
+    private const val PREFS_NAME = "spotify_auth_prefs"
+    private const val KEY_ACCESS_TOKEN = "access_token"
+    private const val KEY_REFRESH_TOKEN = "refresh_token"
+    private const val KEY_EXPIRES_AT = "expires_at"
 
     // accessToken for API calls. private set makes it read only for external classes
     var accessToken: String? = null
@@ -37,6 +44,20 @@ object SpotifyAuthManager : Authenticator {
     // Enum used to represent the three possible auth result states
     enum class AuthResult {
         SUCCESS, ERROR, EMPTY
+    }
+
+    private fun saveSession(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit {
+            putString(KEY_ACCESS_TOKEN, accessToken)
+            putString(KEY_REFRESH_TOKEN, refreshToken)
+            putLong(KEY_EXPIRES_AT, expiresAt ?: 0L)
+        }
+    }
+
+    private fun clearSession(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit { clear() }
     }
 
     fun isTokenExpired(): Boolean {
@@ -123,6 +144,9 @@ object SpotifyAuthManager : Authenticator {
                                 expiresAt = System.currentTimeMillis() + (expiryTime!! * 1000L)
                             }
                             exchangeSuccess = CurrentUser.populateData()
+                            if (exchangeSuccess) {
+                                saveSession(activity)
+                            }
                         }
                     }
 
@@ -140,7 +164,7 @@ object SpotifyAuthManager : Authenticator {
         return result
     }
 
-    suspend fun refreshAccessToken(): Boolean {
+    suspend fun refreshAccessToken(context: Context? = null): Boolean {
         val currentRefreshToken = refreshToken ?: return false
         try {
             val response = SpotifyWebClient.authService.getRefreshedAccessToken(
@@ -156,6 +180,7 @@ object SpotifyAuthManager : Authenticator {
                 }
                 refreshToken = authData?.refreshToken ?: currentRefreshToken
                 Log.i(TAG, "Successfully refreshed access token")
+                context?.let { saveSession(it) }
                 return true
             }
             Log.e(TAG, "Failed to refresh token: ${response.code()}")
@@ -168,13 +193,39 @@ object SpotifyAuthManager : Authenticator {
         }
     }
 
+    suspend fun tryAutoLogin(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedRefreshToken = prefs.getString(KEY_REFRESH_TOKEN, null) ?: return false
+        val savedAccessToken = prefs.getString(KEY_ACCESS_TOKEN, null)
+        val savedExpiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L)
+
+        refreshToken = savedRefreshToken
+        accessToken = savedAccessToken
+        expiresAt = savedExpiresAt
+
+        if (isTokenExpired()) {
+            logout(context)
+            return false
+        }
+
+        val success = CurrentUser.populateData()
+        if (!success) {
+            logout(context)
+            return false
+        }
+
+        saveSession(context)
+        return true
+    }
+
     // Clear the access token
-    fun logout() {
+    fun logout(context: Context? = null) {
         accessToken = null
         refreshToken = null
         expiryTime = null
         expiresAt = null
         authCode = null
+        context?.let { clearSession(it) }
         CurrentUser.clearLoggedInUserData()
     }
 }

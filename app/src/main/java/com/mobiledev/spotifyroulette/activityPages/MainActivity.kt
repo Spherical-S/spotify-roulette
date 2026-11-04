@@ -6,14 +6,25 @@ import android.util.Log
 import android.widget.Button
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        lifecycleScope.launch {
+            if (SpotifyAuthManager.tryAutoLogin(this@MainActivity)) {
+                Log.i(TAG, "Auto login successful")
+                val intent = Intent(this@MainActivity, HomeScreenActivity::class.java)
+                startActivity(intent)
+                finish()
+            }
+        }
 
         // When the login button is clicked, hand off to the auth manager
         findViewById<Button>(R.id.loginButton).setOnClickListener {
