@@ -1,9 +1,7 @@
 package com.mobiledev.spotifyroulette.spotify
 
-import okhttp3.FormBody
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.RequestBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import kotlin.io.encoding.Base64
@@ -27,22 +25,16 @@ object SpotifyWebClient {
         chain.proceed(authenticatedRequest)
     }
 
+    // Automatically attach client ID and secret to auth requests
     private val authInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
 
         val authorizationRaw = SpotifyConfig.CLIENT_ID + ':' + SpotifyConfig.CLIENT_SECRET
         val encodedString = Base64.encode(authorizationRaw.encodeToByteArray())
 
-        val form: RequestBody = FormBody.Builder()
-            .add("code", SpotifyAuthManager.authCode.toString())
-            .add("redirect_uri", SpotifyConfig.REDIRECT_URI)
-            .add("grant_type", "authorization_code")
-            .build()
-
         val authenticatedRequest = originalRequest.newBuilder()
             .header("Authorization", "Basic $encodedString")
             .header("content-type", "application/x-www-form-urlencoded")
-            .post(form)
             .build()
 
         chain.proceed(authenticatedRequest)
@@ -51,6 +43,7 @@ object SpotifyWebClient {
     // Build the http clients
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(webInterceptor)
+        .authenticator(SpotifyAuthManager) // Automatically refresh auth token using SpotifyAuthManagers authenticate method
         .build()
 
     private val okHttpAuthClient = OkHttpClient.Builder()

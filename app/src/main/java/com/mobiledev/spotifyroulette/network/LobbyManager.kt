@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.*
+import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
 import java.lang.Exception
 
 class LobbyManager(private val context: Context) {
@@ -13,13 +14,13 @@ class LobbyManager(private val context: Context) {
 
     fun startAdvertising(connectionLifecycleCallback: ConnectionLifecycleCallback){
         val advertisingOptions = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
-        Log.i("hey", "blah blah blah")
+        Log.i(TAG, "Started advertising")
         Nearby.getConnectionsClient(context)
             .startAdvertising(getLocalUserName(), SERVICE_ID,
                 connectionLifecycleCallback, advertisingOptions).addOnSuccessListener {
-                Log.e("here1", "PASS")
+                Log.i(TAG, "Advertising success")
             }.addOnFailureListener { e: Exception -> e.printStackTrace()
-                Log.e("here", "failed")
+                Log.e(TAG, "Advertising error")
             }
 
     }
@@ -31,10 +32,10 @@ class LobbyManager(private val context: Context) {
             endpointDiscoveryCallback,
             discoveryOptions
         ).addOnSuccessListener {
-            Log.d("Successfully discovered", "hey2")
+            Log.d(TAG, "Successfully discovered")
         }.addOnFailureListener { e ->
             val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
-            Log.e("LobbyManager", "startDiscovering failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
+            Log.e(TAG, "startDiscovering failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
         }
     }
 
@@ -44,5 +45,9 @@ class LobbyManager(private val context: Context) {
 
     fun stopDiscovery(){
         Nearby.getConnectionsClient(context).stopDiscovery()
+    }
+
+    companion object {
+        private const val TAG = "LobbyManager"
     }
 }
