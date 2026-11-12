@@ -128,7 +128,7 @@ object SpotifyAuthManager : Authenticator {
                     Log.i(TAG, "Received auth code")
                     Log.d(TAG, "Code: $authCode")
 
-                    var exchangeSuccess = true
+                    var dataPopulationSuccess = false
 
                     // Fetch profile data to populate the current user object
                     // Need to block the thread and wait for this since its async
@@ -146,14 +146,14 @@ object SpotifyAuthManager : Authenticator {
                             if (authData?.expiresIn != null) {
                                 expiresAt = System.currentTimeMillis() + (expiryTime!! * 1000L)
                             }
-                            exchangeSuccess = CurrentUser.populateData()
-                            if (exchangeSuccess) {
+                            dataPopulationSuccess = CurrentUser.populateData()
+                            if (dataPopulationSuccess) {
                                 saveSession(activity)
                             }
                         }
                     }
 
-                    result = if (exchangeSuccess) AuthResult.SUCCESS else AuthResult.ERROR
+                    result = if (dataPopulationSuccess) AuthResult.SUCCESS else AuthResult.ERROR
                 }
                 AuthorizationResponse.Type.ERROR -> {
                     Log.d(TAG, "Auth error")
