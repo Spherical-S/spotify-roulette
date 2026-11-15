@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212"
+    android:background="@color/spotify_black"
     tools:context=".activityPages.HomeScreenActivity">
 
     <TextView
@@ -51,7 +51,7 @@
         android:layout_marginTop="48dp"
         android:textColor="#FFFFFF"
         android:textSize="18sp"
-        app:backgroundTint="#1DB954"
+        app:backgroundTint="@color/spotify_green"
         app:layout_constraintTop_toBottomOf="@+id/userNameText"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -67,7 +67,7 @@
         android:layout_marginTop="16dp"
         android:textColor="#FFFFFF"
         android:textSize="18sp"
-        app:backgroundTint="#1DB954"
+        app:backgroundTint="@color/spotify_green"
         app:layout_constraintTop_toBottomOf="@+id/btnHostLobby"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -106,6 +106,7 @@
         android:adjustViewBounds="true"
         android:scaleType="fitCenter"
         android:translationY="30dp"
+        android:contentDescription="@null"
         app:layout_constraintBottom_toTopOf="@+id/titleText"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

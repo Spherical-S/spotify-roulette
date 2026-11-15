@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             tools:ignore="Suspicious0dp" 
             android:layout_weight="1"
-            android:text="Player Name"
+            tools:text="Player Name"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -32,7 +32,7 @@
             android:id="@+id/hostBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="HOST"
+            android:text="@string/host_badge"
             android:textColor="@color/spotify_green"
             android:textSize="12sp"
             android:textStyle="bold"

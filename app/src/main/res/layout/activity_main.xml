@@ -64,6 +64,7 @@
         android:maxWidth="320dp"
         android:maxHeight="320dp"
         android:scaleType="fitCenter"
+        android:contentDescription="@null"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
