@@ -5,17 +5,18 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#212121"
-    tools:context=".MainActivity">
+    android:background="@color/spotify_black"
+    tools:context=".activityPages.MainActivity">
 
     <TextView
         android:id="@+id/sloganText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:fontFamily="casual"
+        android:layout_marginTop="12dp"
+        android:fontFamily="sans-serif-light"
         android:text="@string/login_page_slogan"
         android:textAlignment="center"
-        android:textColor="#B3B3B3"
+        android:textColor="#FFFFFF"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.50"
@@ -27,11 +28,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:fontFamily="casual"
+        android:fontFamily="sans-serif-black"
         android:text="@string/game_title"
         android:textAlignment="center"
-        android:textColor="#B3B3B3"
+        android:textColor="#FFFFFF"
         android:textSize="40sp"
+        android:textStyle="bold"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/logoImage" />
@@ -42,7 +44,7 @@
         android:layout_height="65dp"
         android:text="@string/button_log_in_prompt"
         android:textColor="#FFFFFF"
-        app:backgroundTint="#1DB954"
+        app:backgroundTint="@color/spotify_green"
         app:icon="@drawable/spotify_white"
         app:iconGravity="textStart"
         app:iconPadding="8dp"
@@ -52,21 +54,22 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/sloganText"
-        app:layout_constraintVertical_bias="0.38" />
+        app:layout_constraintVertical_bias="0.28" />
 
     <ImageView
         android:id="@+id/logoImage"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
-        android:maxWidth="256dp"
-        android:maxHeight="256dp"
+        android:maxWidth="320dp"
+        android:maxHeight="320dp"
         android:scaleType="fitCenter"
+        android:contentDescription="@null"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_bias="0.13999999"
-        app:srcCompat="@drawable/logo" />
+        app:srcCompat="@drawable/new_logo" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
