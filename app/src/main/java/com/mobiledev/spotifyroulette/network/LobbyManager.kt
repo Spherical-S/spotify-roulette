@@ -31,7 +31,7 @@ class LobbyManager(context: Context) {
             val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
             Log.e(TAG, "startAdvertising failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
 
-            Toast.makeText(appcontext, "Failed to start a lobby. Please check Bluetooth, Location, and WI-FI permissions", Toast.LENGTH_LONG).show()")
+            Toast.makeText(appcontext, "Failed to start a lobby. Please check Bluetooth, Location, and WI-FI permissions", Toast.LENGTH_LONG).show()
         }
     }
 
