@@ -10,29 +10,13 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.google.android.gms.nearby.Nearby
-import com.google.android.gms.nearby.connection.ConnectionInfo
-import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
-import com.google.android.gms.nearby.connection.ConnectionResolution
-import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
-import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
-import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
-import com.google.android.gms.nearby.connection.Payload
-import com.google.android.gms.nearby.connection.PayloadCallback
-import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.mobiledev.spotifyroulette.R
-import com.mobiledev.spotifyroulette.network.LobbyManager
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
 
 class HomeScreenActivity : AppCompatActivity() {
-
-    private lateinit var lobbyManager: LobbyManager
-    //private val STRATEGY = Strategy.P2P_STAR
-
     private var pendingAction: (() -> Unit)? = null
 
     private val permissionLauncher =
@@ -47,11 +31,22 @@ class HomeScreenActivity : AppCompatActivity() {
         }
 
     private fun requiredPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 37 -> arrayOf(
+            Manifest.permission.BLUETOOTH_ADVERTISE,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.NEARBY_WIFI_DEVICES,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            "android.permission.ACCESS_LOCAL_NETWORK" // Required for API 37+
+        )
         Build.VERSION.SDK_INT >= 33 -> arrayOf(
             Manifest.permission.BLUETOOTH_ADVERTISE,
             Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.NEARBY_WIFI_DEVICES
+            Manifest.permission.NEARBY_WIFI_DEVICES,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
         )
         Build.VERSION.SDK_INT >= 31 -> arrayOf(
             Manifest.permission.BLUETOOTH_ADVERTISE,
@@ -82,8 +77,6 @@ class HomeScreenActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.home_screen)
 
-        lobbyManager = LobbyManager(this)
-
         val userName = CurrentUser.displayName ?: "Unknown"
         findViewById<TextView>(R.id.userNameText).text =
             getString(R.string.logged_in_as, userName)
@@ -91,83 +84,36 @@ class HomeScreenActivity : AppCompatActivity() {
         findViewById<Button>(R.id.logoutButton).setOnClickListener {
             Log.i(TAG, "Starting log out process")
             SpotifyAuthManager.logout(this)
-            lobbyManager.stopAdvertising()
-            lobbyManager.stopDiscovery()
             val intent = Intent(this, MainActivity::class.java)
             startActivity(intent)
             finish()
         }
 
+        // When host button is pressed, LobbyActivity is started and isHost = true
         findViewById<Button>(R.id.btnHostLobby).setOnClickListener {
+
+            if(CurrentUser.isPremium != true){
+                Toast.makeText(this, "You must be a Spotify Premium user to host a lobby", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+
             withNearbyPermissions {
-                lobbyManager.startAdvertising(connectionLifecycleCallback)
-                Toast.makeText(this, "Hosting lobby... Waiting for players", Toast.LENGTH_SHORT).show()
+
+                val intent = Intent(this, LobbyActivity::class.java).apply {
+                    putExtra(LobbyActivity.EXTRA_IS_HOST, true)
+                }
+                startActivity(intent)
             }
         }
 
+        // When join button is pressed, start discovery and LobbyActivity is started and isHost = false
         findViewById<Button>(R.id.btnJoinLobby).setOnClickListener {
             withNearbyPermissions {
-                lobbyManager.startDiscovery(endpointDiscoveryCallback)
-                Toast.makeText(this, "Searching for lobbies...", Toast.LENGTH_SHORT).show()
+                val intent = Intent(this, LobbyActivity::class.java).apply {
+                    putExtra(LobbyActivity.EXTRA_IS_HOST, false)
+                }
+                startActivity(intent)
             }
-        }
-    }
-
-    private val connectionLifecycleCallback = object : ConnectionLifecycleCallback(){
-        override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
-            AlertDialog.Builder(this@HomeScreenActivity)
-                .setTitle("Accept connection to ${info.endpointName}")
-                .setMessage("Confirm the code matches on both devices: ${info.authenticationDigits}")
-                .setPositiveButton("Accept") { _, _ ->
-                    Nearby.getConnectionsClient(this@HomeScreenActivity)
-                        .acceptConnection(endpointId, payloadCallBack)
-                }.setNegativeButton(android.R.string.cancel) { _, _ ->
-                    Nearby.getConnectionsClient(this@HomeScreenActivity)
-                        .rejectConnection(endpointId)
-                }.show()
-        }
-
-        override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
-            when(result.status.statusCode){
-                ConnectionsStatusCodes.STATUS_OK -> {
-                    Toast.makeText(this@HomeScreenActivity, "Connected!", Toast.LENGTH_SHORT).show()
-                }
-
-                ConnectionsStatusCodes.STATUS_CONNECTION_REJECTED -> {
-                    Toast.makeText(this@HomeScreenActivity, "Connection rejected", Toast.LENGTH_SHORT).show()
-                }
-
-                ConnectionsStatusCodes.STATUS_ERROR -> {
-                    Log.e(TAG, "Connection broke before acceptance")
-                }
-            }
-        }
-
-        override fun onDisconnected(endpointId: String) {
-            Toast.makeText(this@HomeScreenActivity, "Disconnected", Toast.LENGTH_SHORT).show()
-            TODO("Not yet implemented")
-        }
-    }
-
-    private val payloadCallBack = object : PayloadCallback(){
-        override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            TODO("Not yet implemented")
-        }
-
-        override fun onPayloadTransferUpdate(endpointId : String, update: PayloadTransferUpdate) {
-            TODO("Not yet implemented")
-        }
-    }
-
-    private val endpointDiscoveryCallback = object : EndpointDiscoveryCallback(){
-        override fun onEndpointFound(endpointId : String, info: DiscoveredEndpointInfo) {
-            Log.d(TAG, "Found endpoint: ${info.endpointName}")
-            Nearby.getConnectionsClient(this@HomeScreenActivity)
-                .requestConnection(Build.MODEL, endpointId, connectionLifecycleCallback)
-        }
-
-        override fun onEndpointLost(endpointId: String) {
-            Log.d(TAG, "Endpoint lost: $endpointId")
         }
     }
 

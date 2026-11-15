@@ -1,10 +1,18 @@
 <resources>
     <string name="app_name">Spotify Roulette</string>
-    <string name="login_page_slogan">Think you know your friends?</string>
+    <string name="login_page_slogan">Think you know your friends?\nProve it!</string>
     <string name="game_title">Spotify Roulette</string>
     <string name="button_log_in_prompt">Log in with Spotify</string>
     <string name="logged_in_as">Logged in as: %1$s</string>
     <string name="join_lobby">Join Lobby</string>
     <string name="create_host_lobby">Create / Host Lobby</string>
     <string name="logout">Logout</string>
+
+    <!-- String for Lobby page -->
+    <string name="lobby_title">Lobby</string>
+    <string name="connected_players">Connected Players (%1$d)</string>
+    <string name="host_badge">HOST</string>
+    <string name="start_game">Start Game</string>
+    <string name="waiting_for_host">Waiting for host</string>
+    <string name="leave_lobby">Leave</string>
 </resources>

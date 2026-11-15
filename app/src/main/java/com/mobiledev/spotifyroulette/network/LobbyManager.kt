@@ -4,31 +4,41 @@ import android.content.Context
 import android.util.Log
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.*
-import com.mobiledev.spotifyroulette.spotify.SpotifyAuthManager
-import java.lang.Exception
 
-class LobbyManager(private val context: Context) {
+class LobbyManager(context: Context) {
+
+    private val appcontext: Context = context.applicationContext
     private val STRATEGY = Strategy.P2P_STAR
-    private val SERVICE_ID = "com.google.spotifyroulette"
-    private fun getLocalUserName(): String = android.os.Build.MODEL
 
-    fun startAdvertising(connectionLifecycleCallback: ConnectionLifecycleCallback){
+    private val connectionsClient = Nearby.getConnectionsClient(appcontext)
+    val connectedEndpoints = mutableSetOf<String>()
+
+    // starts broadcasting the lobby so players can find it
+    fun startAdvertising(connectionLifecycleCallback: ConnectionLifecycleCallback) {
+
         val advertisingOptions = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
-        Log.i(TAG, "Started advertising")
-        Nearby.getConnectionsClient(context)
-            .startAdvertising(getLocalUserName(), SERVICE_ID,
-                connectionLifecycleCallback, advertisingOptions).addOnSuccessListener {
-                Log.i(TAG, "Advertising success")
-            }.addOnFailureListener { e: Exception -> e.printStackTrace()
-                Log.e(TAG, "Advertising error")
-            }
 
+        val hostName = "SpotifyRouletteHost"
+        connectionsClient.startAdvertising(
+            hostName,
+            SERVICE_ID,
+            connectionLifecycleCallback,
+            advertisingOptions
+        ).addOnSuccessListener {
+            Log.i(TAG, "Advertising success")
+        }.addOnFailureListener { e ->
+            val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+            Log.e(TAG, "startAdvertising failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
+        }
     }
 
+
+    // starts searching for a lobby
     fun startDiscovery(endpointDiscoveryCallback: EndpointDiscoveryCallback){
         val discoveryOptions = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
 
-        Nearby.getConnectionsClient(context).startDiscovery(SERVICE_ID,
+        connectionsClient.startDiscovery(
+            SERVICE_ID,
             endpointDiscoveryCallback,
             discoveryOptions
         ).addOnSuccessListener {
@@ -40,14 +50,40 @@ class LobbyManager(private val context: Context) {
     }
 
     fun stopAdvertising(){
-        Nearby.getConnectionsClient(context).stopAdvertising()
+       connectionsClient.stopAdvertising()
     }
 
     fun stopDiscovery(){
-        Nearby.getConnectionsClient(context).stopDiscovery()
+        connectionsClient.stopDiscovery()
+    }
+
+    fun acceptConnection(endpointId: String, payloadCallback: PayloadCallback){
+        connectionsClient.acceptConnection(endpointId, payloadCallback)
+    }
+
+    fun requestConnection(myName: String, endpointId: String, callback: ConnectionLifecycleCallback){
+        connectionsClient.requestConnection(myName, endpointId, callback)
+    }
+
+    fun sendPayload(endpointId: String, bytes: ByteArray){
+        connectionsClient.sendPayload(endpointId, Payload.fromBytes(bytes))
+    }
+
+    fun broadcastPayload(bytes: ByteArray){
+        for(endpointId in connectedEndpoints){
+            connectionsClient.sendPayload(endpointId, Payload.fromBytes(bytes))
+        }
+    }
+
+    fun stopAll(){
+        stopAdvertising()
+        stopDiscovery()
+        connectionsClient.stopAllEndpoints()
+        connectedEndpoints.clear()
     }
 
     companion object {
         private const val TAG = "LobbyManager"
+        private const val SERVICE_ID = "com.mobiledev.spotifyroulette"
     }
 }
