@@ -2,6 +2,7 @@ package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.*
 
@@ -29,6 +30,8 @@ class LobbyManager(context: Context) {
         }.addOnFailureListener { e ->
             val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
             Log.e(TAG, "startAdvertising failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
+
+            Toast.makeText(appcontext, "Failed to start a lobby. Please check Bluetooth, Location, and WI-FI permissions", Toast.LENGTH_LONG).show()")
         }
     }
 
@@ -46,6 +49,8 @@ class LobbyManager(context: Context) {
         }.addOnFailureListener { e ->
             val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
             Log.e(TAG, "startDiscovering failed: code=$code (${code?.let { ConnectionsStatusCodes.getStatusCodeString(it) }})", e)
+
+            Toast.makeText(appcontext, "Failed to find a lobby. Please check Bluetooth, Location, and WI-FI permissions", Toast.LENGTH_LONG).show()
         }
     }
 

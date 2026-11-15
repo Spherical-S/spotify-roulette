@@ -15,7 +15,7 @@ import com.google.gson.reflect.TypeToken
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.adapter.PlayerAdapter
 import com.mobiledev.spotifyroulette.network.LobbyManager
-import com.mobiledev.spotifyroulette.network.Player
+import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 
 class LobbyActivity : AppCompatActivity() {
