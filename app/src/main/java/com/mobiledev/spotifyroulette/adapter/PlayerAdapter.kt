@@ -6,7 +6,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.mobiledev.spotifyroulette.R
-import com.mobiledev.spotifyroulette.network.Player
+import com.mobiledev.spotifyroulette.network.model.Player
 
 class PlayerAdapter (
 
