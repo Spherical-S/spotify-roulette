@@ -19,7 +19,6 @@ data class LobbyMessage(
 
     // Converts this LobbyMessage object into a JSON string to transmit
     fun toJson(): String {
-        val gson = Gson()
         return gson.toJson(this)
     }
 

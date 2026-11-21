@@ -1,6 +1,8 @@
 package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
@@ -87,15 +89,8 @@ object GameManager {
     // Called by Host when a new player joins the lobby.
     // Adds the player to the list and broadcasts the updated list to all clients.
     fun addPlayer(player: Player) {
-        var existingPlayer: Player? = null
-        for (p in connectedPlayers) {
-            if (p.endpointID == player.endpointID) {
-                existingPlayer = p
-                break
-            }
-        }
-
-        if (existingPlayer == null) {
+        val isAlreadyAdded = connectedPlayers.any { it.endpointID == player.endpointID }
+        if (!isAlreadyAdded) {
             connectedPlayers.add(player)
             notifyPlayersUpdated()
             broadcastPlayerList()
@@ -105,13 +100,7 @@ object GameManager {
     // Called by Host when a player disconnects from the lobby.
     // Removes the player and broadcasts the updated list to remaining clients.
     fun removePlayerByEndpointId(endpointId: String) {
-        val iterator = connectedPlayers.iterator()
-        while (iterator.hasNext()) {
-            val player = iterator.next()
-            if (player.endpointID == endpointId) {
-                iterator.remove()
-            }
-        }
+        connectedPlayers.removeAll { it.endpointID == endpointId }
         notifyPlayersUpdated()
         broadcastPlayerList()
     }
@@ -123,14 +112,16 @@ object GameManager {
         connectedPlayers.addAll(updatedList)
 
         // Find and assign hostPlayer directly from the synced player list
-        var foundHost: Player? = null
-        for (player in connectedPlayers) {
-            if (player.isHost) {
-                foundHost = player
-                break
+        hostPlayer = connectedPlayers.find { it.isHost }
+
+        // Sync localPlayer's endpointID with the actual endpointID assigned by the host
+        val currentDisplayName = localPlayer?.displayName
+        if (currentDisplayName != null) {
+            val syncedLocalPlayer = connectedPlayers.find { !it.isHost && it.displayName == currentDisplayName }
+            if (syncedLocalPlayer != null) {
+                localPlayer = syncedLocalPlayer
             }
         }
-        hostPlayer = foundHost
 
         notifyPlayersUpdated()
     }
@@ -163,11 +154,18 @@ object GameManager {
         if (isHost && lobbyManager.connectedEndpoints.isNotEmpty()) {
             val disconnectMsg = LobbyMessage.create(MessageType.HOST_DISCONNECTED)
             lobbyManager.broadcastPayload(disconnectMsg)
-        }
 
-        lobbyManager.stopAll()
-        resetState()
-        notifyPlayersUpdated()
+            // Allow a short delay for the disconnect payload to transmit before closing endpoints
+            Handler(Looper.getMainLooper()).postDelayed({
+                lobbyManager.stopAll()
+                resetState()
+                notifyPlayersUpdated()
+            }, 300)
+        } else {
+            lobbyManager.stopAll()
+            resetState()
+            notifyPlayersUpdated()
+        }
     }
 
     // Sends a status or info message to the UI listener.

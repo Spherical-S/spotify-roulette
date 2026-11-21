@@ -30,7 +30,7 @@ class LobbyManager(context: Context) {
     private val hostConnectionLifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
             Log.d(TAG, "Host received connection request from endpoint: $endpointId")
-            acceptHostConnection(endpointId)
+            acceptConnection(endpointId, hostPayloadCallback)
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
@@ -95,7 +95,7 @@ class LobbyManager(context: Context) {
     private val clientConnectionLifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
             Log.d(TAG, "Host accepted connection init. Accepting from client side: $endpointId")
-            acceptClientConnection(endpointId)
+            acceptConnection(endpointId, clientPayloadCallback)
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
@@ -200,12 +200,8 @@ class LobbyManager(context: Context) {
         connectionsClient.stopDiscovery()
     }
 
-    fun acceptHostConnection(endpointId: String) {
-        connectionsClient.acceptConnection(endpointId, hostPayloadCallback)
-    }
-
-    fun acceptClientConnection(endpointId: String) {
-        connectionsClient.acceptConnection(endpointId, clientPayloadCallback)
+    fun acceptConnection(endpointId: String, payloadCallback: PayloadCallback) {
+        connectionsClient.acceptConnection(endpointId, payloadCallback)
     }
 
     fun requestConnection(myName: String, endpointId: String) {
