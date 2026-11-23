@@ -1,5 +1,6 @@
 package com.mobiledev.spotifyroulette.spotify
 
+import android.util.Log
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -11,6 +12,7 @@ object SpotifyWebClient {
 
     private const val BASE_URL = "https://api.spotify.com"
     private const val AUTH_BASE_URL = "https://accounts.spotify.com"
+    private const val TAG = "SpotifyWebClient"
 
     // Automatically attach the users access token to requests
     private val webInterceptor = Interceptor { chain ->
@@ -23,6 +25,23 @@ object SpotifyWebClient {
             .build()
 
         chain.proceed(authenticatedRequest)
+    }
+
+    // Automatically handles HTTP 429 Rate Limits by reading Retry-After header and retrying
+    private val rateLimitInterceptor = Interceptor { chain ->
+        var response = chain.proceed(chain.request())
+        if (response.code == 429) {
+            val retryAfterSeconds = response.header("Retry-After")?.toLongOrNull() ?: 5L
+            Log.w(TAG, "Rate limited (429). Retrying request after $retryAfterSeconds seconds...")
+            response.close()
+            try {
+                Thread.sleep(retryAfterSeconds * 1000L)
+            } catch (e: InterruptedException) {
+                Log.e(TAG, "Rate limit pause interrupted: ${e.message}")
+            }
+            response = chain.proceed(chain.request())
+        }
+        response
     }
 
     // Automatically attach client ID and secret to auth requests
@@ -43,6 +62,7 @@ object SpotifyWebClient {
     // Build the http clients
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(webInterceptor)
+        .addInterceptor(rateLimitInterceptor)
         .authenticator(SpotifyAuthManager) // Automatically refresh auth token using SpotifyAuthManagers authenticate method
         .build()
 
