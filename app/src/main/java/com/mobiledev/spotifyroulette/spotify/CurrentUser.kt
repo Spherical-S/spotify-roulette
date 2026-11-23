@@ -1,6 +1,9 @@
 package com.mobiledev.spotifyroulette.spotify
 
 import android.util.Log
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.mobiledev.spotifyroulette.spotify.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,29 @@ object CurrentUser {
     private var songCollectionJob: Job? = null
     private val collectionScope = CoroutineScope(Dispatchers.IO)
 
+    private var isObserverRegistered = false
+    private var isPaused = false
+
+    // Register ProcessLifecycleOwner to pause song collection when app goes to background
+    private fun registerLifecycleObserver() {
+        if (isObserverRegistered) return
+        isObserverRegistered = true
+
+        CoroutineScope(Dispatchers.Main).launch {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    Log.d(TAG, "App in foreground. Resuming song collection...")
+                    resumeSongCollection()
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    Log.d(TAG, "App in background/screen off. Pausing song collection...")
+                    pauseSongCollection()
+                }
+            })
+        }
+    }
+
     // Call web API to get the user's profile data
     suspend fun populateData(): Boolean {
         Log.d(TAG, "Starting data population")
@@ -50,7 +76,7 @@ object CurrentUser {
 
                 Log.i(TAG, "Logged in as $displayName")
 
-                // Initialize SongCollectionService and start background fetching
+                registerLifecycleObserver()
                 startSongCollection()
                 return true
             } else {
@@ -65,27 +91,32 @@ object CurrentUser {
     }
 
     private fun startSongCollection() {
-        // Cancel any existing collection job and reset song set
-        songCollectionJob?.cancel()
-        userSongs.clear()
+        val service = SongCollectionService()
+        songCollectionService = service
+        isPaused = false
+        startCollectionLoop(service, resetSongs = true)
+    }
 
-        val songCollectionService = SongCollectionService()
+    private fun startCollectionLoop(service: SongCollectionService, resetSongs: Boolean) {
+        songCollectionJob?.cancel()
+
+        if (resetSongs) {
+            userSongs.clear()
+        }
 
         songCollectionJob = collectionScope.launch {
-            Log.d(TAG, "Initializing SongCollectionService...")
-            songCollectionService.initialize()
+            if (resetSongs) {
+                Log.d(TAG, "Initializing SongCollectionService...")
+                service.initialize()
+            }
 
-            while (userSongs.size < MAX_SONGS) {
+            while (userSongs.size < MAX_SONGS && !isPaused) {
                 Log.d(TAG, "Fetching next song batch...")
-                val batch = songCollectionService.fetchNextBatch()
+                val batch = service.fetchNextBatch()
 
                 if (batch == null) {
                     Log.i(TAG, "Song collection methods exhausted. Total collected songs: ${userSongs.size}")
                     break
-                }
-
-                for (song in batch) {
-                    Log.d(TAG, "Adding song: ${song.name}")
                 }
 
                 userSongs.addAll(batch)
@@ -93,7 +124,24 @@ object CurrentUser {
 
                 delay(10_000L.milliseconds) // Fetch every 10 seconds
             }
-            Log.i(TAG, "Song collection complete. Total collected songs: ${userSongs.size}")
+            Log.i(TAG, "Song collection loop finished. Total collected songs: ${userSongs.size}")
+        }
+    }
+
+    fun pauseSongCollection() {
+        isPaused = true
+        songCollectionJob?.cancel()
+        Log.i(TAG, "Song collection paused while in background.")
+    }
+
+    fun resumeSongCollection() {
+        if (!isPaused) return
+        isPaused = false
+
+        val service = songCollectionService ?: return
+        if (id != null && userSongs.size < MAX_SONGS) {
+            Log.i(TAG, "Resuming song collection in foreground...")
+            startCollectionLoop(service, resetSongs = false)
         }
     }
 
@@ -103,6 +151,7 @@ object CurrentUser {
         displayName = null
         profilePicUrl = null
         isPremium = null
+        isPaused = false
         songCollectionJob?.cancel()
         songCollectionJob = null
         songCollectionService = null
