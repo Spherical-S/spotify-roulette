@@ -6,6 +6,13 @@ object SpotifyConfig {
     const val REDIRECT_URI = "com.mobiledev.spotifyroulette://callback"
     const val CLIENT_SECRET = "2c965c0800cc4e8891e69319c8cf306e" //shhh
 
-    val SCOPES = arrayOf("app-remote-control", "user-read-private")
+    val SCOPES = arrayOf(
+        "app-remote-control",
+        "user-read-private",
+        "user-library-read",
+        "user-top-read",
+        "playlist-read-private",
+        "playlist-read-collaborative",
+    )
     const val AUTH_REQUEST_CODE = 1337
 }
