@@ -32,7 +32,7 @@ object SpotifyWebClient {
         var response = chain.proceed(chain.request())
         if (response.code == 429) {
             val retryAfterSeconds = response.header("Retry-After")?.toLongOrNull() ?: 5L
-            Log.w(TAG, "Rate limited (429). Retrying request after $retryAfterSeconds seconds...")
+            Log.d(TAG, "Rate limited (429). Retrying request after $retryAfterSeconds seconds...")
             response.close()
             try {
                 Thread.sleep(retryAfterSeconds * 1000L)

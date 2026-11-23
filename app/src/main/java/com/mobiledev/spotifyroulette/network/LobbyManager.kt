@@ -109,7 +109,7 @@ class LobbyManager(context: Context) {
                 val joinMessage = LobbyMessage.create(MessageType.PLAYER_JOIN, localPlayer)
                 sendPayload(endpointId, joinMessage)
             } else {
-                Log.w(TAG, "Failed to connect to host. Status code: ${result.status.statusCode}")
+                Log.d(TAG, "Failed to connect to host. Status code: ${result.status.statusCode}")
                 GameManager.notifyStatusMessage("Connection failed")
             }
         }
