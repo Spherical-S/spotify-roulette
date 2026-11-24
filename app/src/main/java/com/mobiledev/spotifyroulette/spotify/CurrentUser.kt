@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.mobiledev.spotifyroulette.network.GameManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +122,9 @@ object CurrentUser {
 
                 userSongs.addAll(batch)
                 Log.i(TAG, "Added ${batch.size} songs. Total unique songs: ${userSongs.size}")
+
+                // Synchronize new songs with host / host songMap
+                GameManager.syncLocalSongsWithHost()
 
                 delay(10_000L.milliseconds) // Fetch every 10 seconds
             }

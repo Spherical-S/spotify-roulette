@@ -12,6 +12,7 @@ import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
+import com.mobiledev.spotifyroulette.spotify.model.Song
 
 // Handles Google Nearby Connections API network mechanics.
 // Responsible for advertising, discovery, connection requests, and raw payload communication
@@ -24,6 +25,10 @@ class LobbyManager(context: Context) {
 
     // Stores the endpoint IDs of all currently connected devices
     val connectedEndpoints = mutableSetOf<String>()
+
+    // Stores the real host endpoint ID when acting as a client
+    var hostEndpointId: String? = null
+        private set
 
     // Connection lifecycle callback used when operating as a Host.
     // Handles incoming connection requests from prospective client players.
@@ -60,10 +65,28 @@ class LobbyManager(context: Context) {
                 val jsonString = String(bytes, Charsets.UTF_8)
                 try {
                     val message = LobbyMessage.fromJson(jsonString)
-                    if (message.type == MessageType.PLAYER_JOIN && message.payloadJson != null) {
-                        val joiningPlayer = gson.fromJson(message.payloadJson, Player::class.java)
-                        val playerWithEndpoint = joiningPlayer.copy(endpointID = endpointId)
-                        GameManager.addPlayer(playerWithEndpoint)
+                    when (message.type) {
+                        MessageType.PLAYER_JOIN -> {
+                            if (message.payloadJson != null) {
+                                val joiningPlayer = gson.fromJson(message.payloadJson, Player::class.java)
+                                val playerWithEndpoint = joiningPlayer.copy(endpointID = endpointId)
+                                GameManager.addPlayer(playerWithEndpoint)
+                            }
+                        }
+                        MessageType.PLAYER_SONGS_SYNC -> {
+                            if (message.payloadJson != null) {
+                                val songListType = object : TypeToken<List<Song>>() {}.type
+                                val incomingSongs: List<Song> = gson.fromJson(message.payloadJson, songListType)
+                                val player = GameManager.connectedPlayers.find { it.endpointID == endpointId }
+                                if (player != null) {
+                                    Log.i(TAG, "Host received batch of ${incomingSongs.size} songs from player '${player.displayName}' ($endpointId)")
+                                    GameManager.addPlayerSongs(player, incomingSongs)
+                                } else {
+                                    Log.w(TAG, "Host received batch of ${incomingSongs.size} songs from unknown endpoint: $endpointId")
+                                }
+                            }
+                        }
+                        else -> {}
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error parsing host payload: ${e.message}", e)
@@ -101,6 +124,8 @@ class LobbyManager(context: Context) {
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
             if (result.status.statusCode == ConnectionsStatusCodes.STATUS_OK) {
                 Log.i(TAG, "Connected to host successfully: $endpointId")
+                hostEndpointId = endpointId
+                connectedEndpoints.add(endpointId)
                 GameManager.notifyStatusMessage("Connected!")
                 stopDiscovery()
 
@@ -108,6 +133,9 @@ class LobbyManager(context: Context) {
                 val localPlayer = GameManager.localPlayer ?: Player("CLIENT_LOCAL", CurrentUser.displayName ?: "Player", false)
                 val joinMessage = LobbyMessage.create(MessageType.PLAYER_JOIN, localPlayer)
                 sendPayload(endpointId, joinMessage)
+
+                // Send local user's song list to the host
+                GameManager.syncLocalSongsWithHost()
             } else {
                 Log.d(TAG, "Failed to connect to host. Status code: ${result.status.statusCode}")
                 GameManager.notifyStatusMessage("Connection failed")
@@ -230,6 +258,7 @@ class LobbyManager(context: Context) {
         stopDiscovery()
         connectionsClient.stopAllEndpoints()
         connectedEndpoints.clear()
+        hostEndpointId = null
     }
 
     companion object {
