@@ -53,7 +53,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ## Part 2: Tickets
 
-### Ticket #1: Add How to Play to Home Screen
+### Ticket #1: Add How to Play to Home Screen (Sat Nov 28th)
 **Difficulty:** Easy
 
 - [ ] Add a button in the home activity that opens a new activity explaining how to play the game.
@@ -61,7 +61,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ---
 
-### Ticket #2: Add Network Messages and Data Objects
+### Ticket #2: Add Network Messages and Data Objects (Sat Nov 28th)
 **Difficulty:** Medium
 
 - [ ] Add missing values to the `MessageType` enum.
@@ -78,7 +78,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ---
 
-### Ticket #3: Start a Game, Enter State 1
+### Ticket #3: Start a Game, Enter State 1 (Tues Dec 1st)
 **Difficulty:** Medium
 
 - [ ] Add functionality to the start game button.
@@ -88,7 +88,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ---
 
-### Ticket #4: Accept Votes
+### Ticket #4: Accept Votes (Thurs Dec 3rd)
 **Difficulty:** Medium/Hard
 
 - [ ] Add functionality for hosts and clients to vote.
@@ -98,7 +98,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ---
 
-### Ticket #5: Display Round and Final Results
+### Ticket #5: Display Round and Final Results (Fri Dec 4th)
 **Difficulty:** Easy/Medium
 
 - [ ] When a player reaches the points threshold, end the game and display the final leaderboard.
@@ -109,7 +109,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 
 ---
 
-### Ticket #6: Clean Up UI and Edge Cases
+### Ticket #6: Clean Up UI and Edge Cases (Sun dec 6th)
 **Difficulty:** Varies
 
 - [ ] Make the UI prettier where needed.
