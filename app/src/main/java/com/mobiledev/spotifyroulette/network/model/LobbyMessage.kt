@@ -6,8 +6,7 @@ import com.google.gson.Gson
 enum class MessageType {
     PLAYER_JOIN,        // Sent by a client to join the host's lobby
     PLAYER_LIST_SYNC,   // Sent by host to broadcast the updated list of players to all clients
-    START_GAME,         // Sent by host to notify clients that the game is starting
-    HOST_DISCONNECTED   // Sent by host to notify clients that the lobby is closing
+    START_GAME          // Sent by host to notify clients that the game is starting
 }
 
 // Wrapper class for all network payload data exchanged via Nearby Connections.
