@@ -144,7 +144,6 @@ class LobbyManager(context: Context) {
 
         override fun onDisconnected(endpointId: String) {
             Log.i(TAG, "Disconnected from host: $endpointId")
-            GameManager.notifyStatusMessage("Disconnected from host")
             GameManager.handleHostDisconnected()
         }
     }
@@ -165,10 +164,6 @@ class LobbyManager(context: Context) {
                                 val updatedList: List<Player> = gson.fromJson(message.payloadJson, listType)
                                 GameManager.updatePlayerListFromHost(updatedList)
                             }
-                        }
-                        MessageType.HOST_DISCONNECTED -> {
-                            GameManager.notifyStatusMessage("Host closed the lobby")
-                            GameManager.handleHostDisconnected()
                         }
                         MessageType.START_GAME -> {
                             GameManager.handleGameStarted()

@@ -207,23 +207,10 @@ object GameManager {
     }
 
     // Leaves the current lobby and resets state.
-    // If local device is host, sends a notification message to clients before disconnecting.
     fun leaveLobby() {
-        if (isHost && lobbyManager.connectedEndpoints.isNotEmpty()) {
-            val disconnectMsg = LobbyMessage.create(MessageType.HOST_DISCONNECTED)
-            lobbyManager.broadcastPayload(disconnectMsg)
-
-            // Allow a short delay for the disconnect payload to transmit before closing endpoints
-            Handler(Looper.getMainLooper()).postDelayed({
-                lobbyManager.stopAll()
-                resetState()
-                notifyPlayersUpdated()
-            }, 300)
-        } else {
-            lobbyManager.stopAll()
-            resetState()
-            notifyPlayersUpdated()
-        }
+        lobbyManager.stopAll()
+        resetState()
+        notifyPlayersUpdated()
     }
 
     // Sends a status or info message to the UI listener.
