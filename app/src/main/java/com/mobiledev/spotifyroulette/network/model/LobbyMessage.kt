@@ -1,0 +1,42 @@
+package com.mobiledev.spotifyroulette.network.model
+
+import com.google.gson.Gson
+
+// Define the different message types sent over the network between connected players.
+enum class MessageType {
+    PLAYER_JOIN,        // Sent by a client to join the host's lobby
+    PLAYER_LIST_SYNC,   // Sent by host to broadcast the updated list of players to all clients
+    START_GAME          // Sent by host to notify clients that the game is starting
+}
+
+// Wrapper class for all network payload data exchanged via Nearby Connections.
+// Contains a message type and an optional JSON string payload.
+data class LobbyMessage(
+    val type: MessageType,
+    val payloadJson: String? = null
+) {
+
+    // Converts this LobbyMessage object into a JSON string to transmit
+    fun toJson(): String {
+        return gson.toJson(this)
+    }
+
+    companion object {
+        private val gson = Gson()
+
+        // Helper function to construct a LobbyMessage object.
+        // Automatically serializes the optional data object into a JSON string.
+        fun create(type: MessageType, data: Any? = null): LobbyMessage {
+            var jsonString: String? = null
+            if (data != null) {
+                jsonString = gson.toJson(data)
+            }
+            return LobbyMessage(type, jsonString)
+        }
+
+        // Parse a JSON string into a LobbyMessage object.
+        fun fromJson(jsonString: String): LobbyMessage {
+            return gson.fromJson(jsonString, LobbyMessage::class.java)
+        }
+    }
+}

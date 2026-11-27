@@ -1,0 +1,182 @@
+package com.mobiledev.spotifyroulette.network
+
+import android.content.Context
+import com.mobiledev.spotifyroulette.network.model.LobbyMessage
+import com.mobiledev.spotifyroulette.network.model.MessageType
+import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.spotify.CurrentUser
+
+// Interface for activities or UI components to receive game and lobby state updates
+interface GameManagerListener {
+    // Called whenever the connected player list changes
+    fun onPlayersUpdated(players: List<Player>)
+
+    // Called when a status or toast message should be displayed to the user
+    fun onStatusMessage(message: String)
+
+    // Called when the host leaves or closes the lobby
+    fun onHostDisconnected()
+
+    // Called when the game is started by the host
+    fun onGameStarted()
+}
+
+// Centralized singleton manager controlling the overall state of the game
+object GameManager {
+
+    lateinit var lobbyManager: LobbyManager
+        private set
+
+    var isHost: Boolean = false
+        private set
+
+    // Represents the player object for the host of the lobby (could be the local user)
+    var hostPlayer: Player? = null
+        private set
+
+    // Represents the local player object for this device (could be the same as hostPlayer)
+    var localPlayer: Player? = null
+        private set
+
+    val connectedPlayers: MutableList<Player> = mutableListOf()
+
+    // Key: Song ID (String), Value: List of players who the song applies to
+    val songMap: HashMap<String, List<Player>> = HashMap()
+
+    // Active listener for UI updates
+    var listener: GameManagerListener? = null
+
+    // Initializes GameManager with application context and prepares LobbyManager.
+    // Must be called before starting or joining a lobby.
+    fun init(context: Context) {
+        if (!::lobbyManager.isInitialized) {
+            lobbyManager = LobbyManager(context.applicationContext)
+        }
+    }
+
+    // Starts advertising this device as a host lobby
+    // Uses CurrentUser as the source of truth for display name
+    fun startHosting(localDisplayName: String = CurrentUser.displayName ?: "Player") {
+        resetState()
+        isHost = true
+
+        val player = Player(endpointID = "HOST_LOCAL", displayName = localDisplayName, isHost = true)
+        localPlayer = player
+        hostPlayer = player
+        connectedPlayers.add(player)
+
+        notifyPlayersUpdated()
+        lobbyManager.startAdvertising()
+    }
+
+    // Starts discovering nearby host lobbies to join
+    // Uses CurrentUser as the source of truth for display name
+    fun startJoining(localDisplayName: String = CurrentUser.displayName ?: "Player") {
+        resetState()
+        isHost = false
+        hostPlayer = null
+
+        val player = Player(endpointID = "CLIENT_LOCAL", displayName = localDisplayName, isHost = false)
+        localPlayer = player
+        connectedPlayers.add(player)
+
+        notifyPlayersUpdated()
+        lobbyManager.startDiscovery()
+    }
+
+    // Called by Host when a new player joins the lobby.
+    // Adds the player to the list and broadcasts the updated list to all clients.
+    fun addPlayer(player: Player) {
+        val isAlreadyAdded = connectedPlayers.any { it.endpointID == player.endpointID }
+        if (!isAlreadyAdded) {
+            connectedPlayers.add(player)
+            notifyPlayersUpdated()
+            broadcastPlayerList()
+        }
+    }
+
+    // Called by Host when a player disconnects from the lobby.
+    // Removes the player and broadcasts the updated list to remaining clients.
+    fun removePlayerByEndpointId(endpointId: String) {
+        connectedPlayers.removeAll { it.endpointID == endpointId }
+        notifyPlayersUpdated()
+        broadcastPlayerList()
+    }
+
+    // Called by Client when an updated player list is received from the host.
+    // Synchronizes local player list and updates hostPlayer reference.
+    fun updatePlayerListFromHost(updatedList: List<Player>) {
+        connectedPlayers.clear()
+        connectedPlayers.addAll(updatedList)
+
+        // Find and assign hostPlayer directly from the synced player list
+        hostPlayer = connectedPlayers.find { it.isHost }
+
+        // Sync localPlayer's endpointID with the actual endpointID assigned by the host
+        val currentDisplayName = localPlayer?.displayName
+        if (currentDisplayName != null) {
+            val syncedLocalPlayer = connectedPlayers.find { !it.isHost && it.displayName == currentDisplayName }
+            if (syncedLocalPlayer != null) {
+                localPlayer = syncedLocalPlayer
+            }
+        }
+
+        notifyPlayersUpdated()
+    }
+
+    // Triggers starting the game.
+    // If called by host, broadcasts a START_GAME message to all connected clients.
+    fun startGame() {
+        if (isHost) {
+            val message = LobbyMessage.create(MessageType.START_GAME)
+            lobbyManager.broadcastPayload(message)
+            handleGameStarted()
+        }
+    }
+
+    // Called when the game is started (either by host locally or via network message on client).
+    fun handleGameStarted() {
+        listener?.onGameStarted()
+    }
+
+    // Called when the host leaves or closes the lobby.
+    // Notifies UI and cleans up lobby state.
+    fun handleHostDisconnected() {
+        listener?.onHostDisconnected()
+        leaveLobby()
+    }
+
+    // Leaves the current lobby and resets state.
+    fun leaveLobby() {
+        lobbyManager.stopAll()
+        resetState()
+        notifyPlayersUpdated()
+    }
+
+    // Sends a status or info message to the UI listener.
+    fun notifyStatusMessage(message: String) {
+        listener?.onStatusMessage(message)
+    }
+
+    // Helper to notify the UI listener that the connected players list has been updated.
+    private fun notifyPlayersUpdated() {
+        listener?.onPlayersUpdated(connectedPlayers)
+    }
+
+    // Broadcasts the current connectedPlayers list to all connected clients (Host only).
+    private fun broadcastPlayerList() {
+        if (isHost) {
+            val message = LobbyMessage.create(MessageType.PLAYER_LIST_SYNC, connectedPlayers)
+            lobbyManager.broadcastPayload(message)
+        }
+    }
+
+    // Resets all GameManager internal state.
+    private fun resetState() {
+        connectedPlayers.clear()
+        songMap.clear()
+        isHost = false
+        hostPlayer = null
+        localPlayer = null
+    }
+}
