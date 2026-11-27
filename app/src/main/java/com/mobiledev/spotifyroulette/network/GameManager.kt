@@ -1,14 +1,14 @@
 package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.model.Song
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 // Interface for activities or UI components to receive game and lobby state updates
 interface GameManagerListener {
@@ -44,13 +44,13 @@ object GameManager {
     var localPlayer: Player? = null
         private set
 
-    val connectedPlayers: MutableList<Player> = mutableListOf()
+    val connectedPlayers: CopyOnWriteArrayList<Player> = CopyOnWriteArrayList()
 
     // Key: Song object, Value: List of players who have this song in their library (Host only)
-    val songMap: HashMap<Song, MutableList<Player>> = HashMap()
+    val songMap: ConcurrentHashMap<Song, CopyOnWriteArrayList<Player>> = ConcurrentHashMap()
 
     // Tracks song IDs that have already been sent to the host (Client only)
-    private val sentSongIds: HashSet<String> = HashSet()
+    private val sentSongIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // Active listener for UI updates
     var listener: GameManagerListener? = null
@@ -132,7 +132,7 @@ object GameManager {
         if (!isHost) return
 
         for (song in songs) {
-            val playerList = songMap.getOrPut(song) { mutableListOf() }
+            val playerList = songMap.getOrPut(song) { CopyOnWriteArrayList() }
             if (playerList.none { it.endpointID == player.endpointID }) {
                 playerList.add(player)
             }
@@ -142,7 +142,9 @@ object GameManager {
 
     // Synchronizes the local user's songs with the host (either updating local host songMap or sending via network)
     fun syncLocalSongsWithHost() {
-        val localSongs = CurrentUser.userSongs.toList()
+        val localSongs = synchronized(CurrentUser.userSongs) {
+            CurrentUser.userSongs.toList()
+        }
         val me = localPlayer ?: return
 
         if (isHost) {
