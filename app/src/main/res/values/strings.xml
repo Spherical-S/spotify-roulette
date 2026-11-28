@@ -19,7 +19,7 @@
     <!-- How to Play Strings -->
     <string name="how_to_play">How to Play</string>
     <string name="how_to_play_title">How to Play</string>
-    <string name="how_to_play_subtitle">A 2-5 player multiplayer Spotify guessing game!</string>
+    <string name="how_to_play_subtitle">A 2–5 player multiplayer Spotify guessing game!</string>
     <string name="back">Back to Home</string>
 
     <string name="step_1_title">1. Connect Nearby</string>
