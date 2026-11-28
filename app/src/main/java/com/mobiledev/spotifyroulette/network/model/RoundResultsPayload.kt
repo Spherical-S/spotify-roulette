@@ -12,6 +12,6 @@ data class RoundResultsPayload(
     val roundNumber: Int,
     val song: Song,
     val correctOwners: List<Player>, // Supports multiple owners for shared songs
-    val voteBreakdown: Map<String, List<String>>, // voterEndpointId -> list of votedForEndpointIds
+    val voteBreakdown: Map<String, List<String>>, // voterEndpointId -> list of votedForEndpointIds, person voting and who they voted for
     val playerScores: List<PlayerScore>
 )
