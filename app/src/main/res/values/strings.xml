@@ -15,4 +15,22 @@
     <string name="start_game">Start Game</string>
     <string name="waiting_for_host">Waiting for host</string>
     <string name="leave_lobby">Leave</string>
+
+    <!-- How to Play Strings -->
+    <string name="how_to_play">How to Play</string>
+    <string name="how_to_play_title">How to Play</string>
+    <string name="how_to_play_subtitle">A 2–5 player multiplayer Spotify guessing game!</string>
+    <string name="back">Back to Home</string>
+
+    <string name="step_1_title">1. Connect Nearby</string>
+    <string name="step_1_desc">One player with Spotify Premium hosts the lobby while others join. Make sure Bluetooth &amp; Wi-Fi are turned on.</string>
+
+    <string name="step_2_title">2. Gather &amp; Start</string>
+    <string name="step_2_desc">Once all the players join the lobby, the host taps Start Game. Songs are pulled automatically from everyone\'s Spotify library.</string>
+
+    <string name="step_3_title">3. Listen &amp; Guess</string>
+    <string name="step_3_desc">A mystery song plays! Songs can belong to multiple people so select all the friends you think have it saved.</string>
+
+    <string name="step_4_title">4. Score &amp; Win!</string>
+    <string name="step_4_desc">Earn points for every correct guess. The friend with the highest score at the end wins!</string>
 </resources>
