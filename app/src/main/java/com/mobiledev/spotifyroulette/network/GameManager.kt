@@ -1,10 +1,14 @@
 package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
+import android.util.Log
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
+import com.mobiledev.spotifyroulette.spotify.model.Song
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 // Interface for activities or UI components to receive game and lobby state updates
 interface GameManagerListener {
@@ -24,6 +28,8 @@ interface GameManagerListener {
 // Centralized singleton manager controlling the overall state of the game
 object GameManager {
 
+    private const val TAG = "GameManager"
+
     lateinit var lobbyManager: LobbyManager
         private set
 
@@ -38,10 +44,13 @@ object GameManager {
     var localPlayer: Player? = null
         private set
 
-    val connectedPlayers: MutableList<Player> = mutableListOf()
+    val connectedPlayers: CopyOnWriteArrayList<Player> = CopyOnWriteArrayList()
 
-    // Key: Song ID (String), Value: List of players who the song applies to
-    val songMap: HashMap<String, List<Player>> = HashMap()
+    // Key: Song object, Value: List of players who have this song in their library (Host only)
+    val songMap: ConcurrentHashMap<Song, CopyOnWriteArrayList<Player>> = ConcurrentHashMap()
+
+    // Tracks song IDs that have already been sent to the host (Client only)
+    private val sentSongIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // Active listener for UI updates
     var listener: GameManagerListener? = null
@@ -64,6 +73,9 @@ object GameManager {
         localPlayer = player
         hostPlayer = player
         connectedPlayers.add(player)
+
+        // Populate songMap with host's own songs
+        syncLocalSongsWithHost()
 
         notifyPlayersUpdated()
         lobbyManager.startAdvertising()
@@ -96,11 +108,61 @@ object GameManager {
     }
 
     // Called by Host when a player disconnects from the lobby.
-    // Removes the player and broadcasts the updated list to remaining clients.
+    // Removes the player and their song associations, and broadcasts the updated list to remaining clients.
     fun removePlayerByEndpointId(endpointId: String) {
         connectedPlayers.removeAll { it.endpointID == endpointId }
+
+        // Remove player's song associations from host songMap
+        val iterator = songMap.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            val playerList = entry.value
+            playerList.removeAll { it.endpointID == endpointId }
+            if (playerList.isEmpty()) {
+                iterator.remove() // Remove song if no connected player owns it anymore
+            }
+        }
+
         notifyPlayersUpdated()
         broadcastPlayerList()
+    }
+
+    // Adds a batch of songs associated with a player to the host's songMap
+    fun addPlayerSongs(player: Player, songs: List<Song>) {
+        if (!isHost) return
+
+        for (song in songs) {
+            val playerList = songMap.getOrPut(song) { CopyOnWriteArrayList() }
+            if (playerList.none { it.endpointID == player.endpointID }) {
+                playerList.add(player)
+            }
+        }
+        Log.d(TAG, "Host songMap updated. Total unique tracks in pool: ${songMap.size}")
+    }
+
+    // Synchronizes the local user's songs with the host (either updating local host songMap or sending via network)
+    fun syncLocalSongsWithHost() {
+        val localSongs = synchronized(CurrentUser.userSongs) {
+            CurrentUser.userSongs.toList()
+        }
+        val me = localPlayer ?: return
+
+        if (isHost) {
+            addPlayerSongs(me, localSongs)
+        } else {
+            val unsentSongs = localSongs.filter { !sentSongIds.contains(it.spotifyId) }
+            if (unsentSongs.isEmpty()) return
+
+            val hostEndpoint = lobbyManager.hostEndpointId ?: return
+
+            // Chunk unsent songs into batches of 100 max per payload
+            unsentSongs.chunked(100).forEach { songChunk ->
+                Log.i(TAG, "Client transmitting batch of ${songChunk.size} songs to host ($hostEndpoint)...")
+                val message = LobbyMessage.create(MessageType.PLAYER_SONGS_SYNC, songChunk)
+                lobbyManager.sendPayload(hostEndpoint, message)
+                songChunk.forEach { sentSongIds.add(it.spotifyId) }
+            }
+        }
     }
 
     // Called by Client when an updated player list is received from the host.
@@ -175,6 +237,7 @@ object GameManager {
     private fun resetState() {
         connectedPlayers.clear()
         songMap.clear()
+        sentSongIds.clear()
         isHost = false
         hostPlayer = null
         localPlayer = null
