@@ -81,6 +81,11 @@ class HomeScreenActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.userNameText).text =
             getString(R.string.logged_in_as, userName)
 
+        findViewById<Button>(R.id.btnHowToPlay).setOnClickListener {
+            val intent = Intent(this, GameInstructionsActivity::class.java)
+            startActivity(intent)
+        }
+
         findViewById<Button>(R.id.logoutButton).setOnClickListener {
             Log.i(TAG, "Starting log out process")
             SpotifyAuthManager.logout(this)
