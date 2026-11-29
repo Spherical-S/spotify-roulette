@@ -1,7 +1,8 @@
 package com.mobiledev.spotifyroulette.network.model
 
-data class Player (
+data class Player(
     val endpointID: String,
     val displayName: String,
-    val isHost: Boolean = false
+    val isHost: Boolean = false,
+    val score: Int = 0
 )

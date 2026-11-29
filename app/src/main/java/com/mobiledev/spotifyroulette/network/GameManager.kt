@@ -29,6 +29,7 @@ interface GameManagerListener {
 object GameManager {
 
     private const val TAG = "GameManager"
+    const val WINNING_SCORE = 50
 
     lateinit var lobbyManager: LobbyManager
         private set
