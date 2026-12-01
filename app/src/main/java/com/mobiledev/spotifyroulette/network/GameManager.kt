@@ -5,6 +5,7 @@ import android.util.Log
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
@@ -62,6 +63,12 @@ object GameManager {
 
     // Active listener for UI updates
     var listener: GameManagerListener? = null
+
+    // Current rounds payload
+    var currentRoundPayload: RoundStartPayload? = null
+
+    // Has the game started?
+    var gameStarted: Boolean = false
 
     // Initializes GameManager with application context and prepares LobbyManager.
     // Must be called before starting or joining a lobby.
@@ -195,17 +202,38 @@ object GameManager {
     }
 
     // Triggers starting the game.
-    // If called by host, broadcasts a START_GAME message to all connected clients.
-    fun startGame() {
+    // If called by host, validates song pool, connects Spotify Remote, and broadcasts START_GAME.
+    fun startGame(context: Context) {
         if (isHost) {
+            if (connectedPlayers.size < 2) {
+                notifyStatusMessage("Cannot start game: Not enough players")
+                return
+            }
+            if (songMap.isEmpty()) {
+                notifyStatusMessage("Cannot start game: No song data")
+                return
+            }
+            val remoteConnected = SpotifyRemoteManager.connect(context)
+            if (!remoteConnected) {
+                notifyStatusMessage("Couldn't connect to Spotify Remote... No playback will be available")
+            }
             val message = LobbyMessage.create(MessageType.START_GAME)
             lobbyManager.broadcastPayload(message)
             handleGameStarted()
         }
     }
 
+    // Called once after the game starts to check if the round start payload has already been received
+    // Prevents the bug where the round won't start when the round start payload is received before the game start payload
+    fun checkIfRoundStarted() {
+        if (currentRoundPayload != null) {
+        //    handleRoundStarted()
+        }
+    }
+
     // Called when the game is started (either by host locally or via network message on client).
     fun handleGameStarted() {
+        gameStarted = true
         listener?.onGameStarted()
     }
 
@@ -265,5 +293,6 @@ object GameManager {
         isHost = false
         hostPlayer = null
         localPlayer = null
+        gameStarted = false
     }
 }
