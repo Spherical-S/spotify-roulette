@@ -48,6 +48,23 @@ object SpotifyRemoteManager {
         return result
     }
 
+    // Plays a track given its Spotify track ID or full URI via Spotify App Remote
+    fun playTrack(spotifyTrackId: String) {
+        val uri = if (spotifyTrackId.startsWith("spotify:track:")) {
+            spotifyTrackId
+        } else {
+            "spotify:track:$spotifyTrackId"
+        }
+
+        val remote = spotifyAppRemote
+        if (remote != null && remote.isConnected) {
+            remote.playerApi.play(uri)
+            Log.d(TAG, "Playing track: $uri")
+        } else {
+            Log.e(TAG, "Cannot play track $uri: SpotifyAppRemote is not connected")
+        }
+    }
+
     fun disconnect() {
         spotifyAppRemote?.let {
             SpotifyAppRemote.disconnect(it)

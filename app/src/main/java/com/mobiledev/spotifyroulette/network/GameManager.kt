@@ -6,6 +6,7 @@ import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
+import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -52,6 +53,12 @@ object GameManager {
 
     // Tracks song IDs that have already been sent to the host (Client only)
     private val sentSongIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    // Tracks songs that have already been played in the current game session
+    private val playedSongs: MutableSet<Song> = ConcurrentHashMap.newKeySet()
+
+    // Holds the current active song selected for the round
+    var currentSong: Song? = null
 
     // Active listener for UI updates
     var listener: GameManagerListener? = null
@@ -234,11 +241,27 @@ object GameManager {
         }
     }
 
+    // Selects a random song from the songMap pool.
+    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
+    // resets the played songs pool and picks again.
+    fun selectRandomSong(): Song {
+        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
+        if (availableSongs.isEmpty()) {
+            playedSongs.clear()
+            availableSongs = songMap.keys.toList()
+        }
+        val selectedSong = availableSongs.random()
+        playedSongs.add(selectedSong)
+        return selectedSong
+    }
+
     // Resets all GameManager internal state.
     private fun resetState() {
         connectedPlayers.clear()
         songMap.clear()
         sentSongIds.clear()
+        playedSongs.clear()
+        currentSong = null
         isHost = false
         hostPlayer = null
         localPlayer = null
