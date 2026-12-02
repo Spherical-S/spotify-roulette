@@ -1,0 +1,91 @@
+package com.mobiledev.spotifyroulette.adapter
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
+import com.mobiledev.spotifyroulette.R
+import com.mobiledev.spotifyroulette.network.model.Player
+import androidx.core.graphics.toColorInt
+
+class PlayerVotingAdapter(
+    private var players: List<Player> = emptyList(),
+    private val onSelectionChanged: (selectedPlayers: List<Player>) -> Unit = {}
+) : RecyclerView.Adapter<PlayerVotingAdapter.PlayerViewHolder>() {
+
+    private val selectedPlayerIds = mutableSetOf<String>()
+
+    // Predefined palette of player colors
+    private val playerColors = listOf(
+        "#1DB954".toColorInt(), // Spotify Green
+        "#AB47BC".toColorInt(), // Purple
+        "#29B6F6".toColorInt(), // Cyan
+        "#FFA726".toColorInt(), // Orange
+        "#EC407A".toColorInt()  // Hot Pink
+    )
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun updatePlayers(newPlayers: List<Player>) {
+        players = newPlayers
+        notifyDataSetChanged()
+    }
+
+    fun getSelectedPlayers(): List<Player> {
+        return players.filter { selectedPlayerIds.contains(it.endpointID) }
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlayerViewHolder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_player_vote, parent, false)
+        return PlayerViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: PlayerViewHolder, position: Int) {
+        val player = players[position]
+        holder.bind(player, position)
+    }
+
+    override fun getItemCount(): Int = players.size
+
+    inner class PlayerViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val card: MaterialCardView = itemView.findViewById(R.id.playerVoteCard)
+        private val nameText: TextView = itemView.findViewById(R.id.playerVoteNameText)
+
+        fun bind(player: Player, position: Int) {
+            nameText.text = player.displayName
+
+            // Assign a unique color to each player based on position
+            val accentColor = playerColors[position % playerColors.size]
+            val isSelected = selectedPlayerIds.contains(player.endpointID)
+
+            if (isSelected) {
+                // Selected: Semi-transparent highlight in player's color + solid accent border
+                val transparentColor = Color.argb(45, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                card.setCardBackgroundColor(transparentColor)
+                card.strokeColor = accentColor
+                card.strokeWidth = (2.5f * itemView.context.resources.displayMetrics.density).toInt()
+                nameText.setTextColor(accentColor)
+            } else {
+                // Unselected: Dark background + player's color border
+                card.setCardBackgroundColor(ContextCompat.getColor(itemView.context, R.color.spotify_card_background))
+                card.strokeColor = accentColor
+                card.strokeWidth = (1.5f * itemView.context.resources.displayMetrics.density).toInt()
+                nameText.setTextColor(ContextCompat.getColor(itemView.context, R.color.white))
+            }
+
+            card.setOnClickListener {
+                if (selectedPlayerIds.contains(player.endpointID)) {
+                    selectedPlayerIds.remove(player.endpointID)
+                } else {
+                    selectedPlayerIds.add(player.endpointID)
+                }
+                notifyItemChanged(bindingAdapterPosition)
+                onSelectionChanged(getSelectedPlayers())
+            }
+        }
+    }
+}

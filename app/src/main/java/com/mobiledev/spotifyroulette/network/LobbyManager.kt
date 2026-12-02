@@ -11,6 +11,7 @@ import com.google.gson.reflect.TypeToken
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.model.Song
 
@@ -167,6 +168,13 @@ class LobbyManager(context: Context) {
                         }
                         MessageType.START_GAME -> {
                             GameManager.handleGameStarted()
+                        }
+                        // Handle incoming round start payload sent by host
+                        MessageType.ROUND_START -> {
+                            if (message.payloadJson != null) {
+                                val roundPayload = gson.fromJson(message.payloadJson, RoundStartPayload::class.java)
+                                GameManager.handleRoundStart(roundPayload)
+                            }
                         }
                         else -> {}
                     }

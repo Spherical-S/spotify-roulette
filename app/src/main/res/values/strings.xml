@@ -34,4 +34,14 @@
 
     <string name="step_4_title">4. Score &amp; Win!</string>
     <string name="step_4_desc">Earn points for every correct guess. The friend with the highest score at the end wins!</string>
+
+
+    <!-- Gameplay Strings -->
+    <string name="round_number">Round %1$d</string>
+    <string name="round_title_placeholder">Round 1</string>
+    <string name="voting_prompt">Whose song is this?</string>
+    <string name="album_art_desc">Album Art</string>
+    <string name="now_playing_placeholder">Now Playing...</string>
+    <string name="unknown_artist_placeholder">Unknown Artist</string>
+    <string name="submit_vote">Vote</string>
 </resources>

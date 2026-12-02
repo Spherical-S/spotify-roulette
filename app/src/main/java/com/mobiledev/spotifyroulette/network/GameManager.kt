@@ -25,6 +25,9 @@ interface GameManagerListener {
 
     // Called when the game is started by the host
     fun onGameStarted()
+
+    // Called when a new round starts, providing the front-end UI with the round payload
+    fun onNewRound(payload: RoundStartPayload)
 }
 
 // Centralized singleton manager controlling the overall state of the game
@@ -220,15 +223,61 @@ object GameManager {
             val message = LobbyMessage.create(MessageType.START_GAME)
             lobbyManager.broadcastPayload(message)
             handleGameStarted()
+
+            // Start the first round automatically when the game begins
+            startNewRound()
         }
     }
 
-    // Called once after the game starts to check if the round start payload has already been received
-    // Prevents the bug where the round won't start when the round start payload is received before the game start payload
-    fun checkIfRoundStarted() {
-        if (currentRoundPayload != null) {
-        //    handleRoundStarted()
+    // Called when a round start payload is received (via client network callback or host local start).
+    // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
+    fun handleRoundStart(payload: RoundStartPayload) {
+        // Set backend round state
+        currentRoundPayload = payload
+        currentSong = payload.song
+
+        // Only update UI if the game has already started on this device.
+        // Guards against race conditions where ROUND_START arrives before the client opens GamePlayActivity.
+        if (gameStarted) {
+            listener?.onNewRound(payload)
         }
+    }
+
+    // Called once after GamePlayActivity initializes to check if the round start payload was already received.
+    // Resolves edge cases where the round start message arrives slightly before the game start navigation completes.
+    fun checkIfRoundStarted() {
+        val payload = currentRoundPayload
+        if (payload != null && gameStarted) {
+            listener?.onNewRound(payload)
+        }
+    }
+
+    // Called by the Host device to select a song, begin audio playback,
+    // construct the round payload, broadcast it to all clients, and update host state.
+    fun startNewRound() {
+        // Only the host should initiate new rounds
+        if (!isHost) return
+
+        // Select a random song from the song pool using the helper method
+        val selectedSong = selectRandomSong()
+
+        // Start audio playback via Spotify Remote Manager
+        SpotifyRemoteManager.playTrack(selectedSong.spotifyId)
+
+        // Compute next round number and assemble round payload
+        val nextRoundNumber = (currentRoundPayload?.roundNumber ?: 0) + 1
+        val payload = RoundStartPayload(
+            roundNumber = nextRoundNumber,
+            song = selectedSong,
+            eligiblePlayers = connectedPlayers.toList()
+        )
+
+        // Broadcast the ROUND_START network message to all connected client devices
+        val message = LobbyMessage.create(MessageType.ROUND_START, payload)
+        lobbyManager.broadcastPayload(message)
+
+        // 5. Update local host game data and UI listener
+        handleRoundStart(payload)
     }
 
     // Called when the game is started (either by host locally or via network message on client).
@@ -246,6 +295,11 @@ object GameManager {
 
     // Leaves the current lobby and resets state.
     fun leaveLobby() {
+        SpotifyRemoteManager.pauseTrack() // Stop music playback
+
+        // Clear listener to prevent redundant disconnect callback when leaving voluntarily
+        listener = null
+
         lobbyManager.stopAll()
         resetState()
         notifyPlayersUpdated()

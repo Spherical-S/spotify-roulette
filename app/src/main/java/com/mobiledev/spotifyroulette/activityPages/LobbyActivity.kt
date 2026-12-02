@@ -12,6 +12,7 @@ import com.mobiledev.spotifyroulette.adapter.PlayerAdapter
 import com.mobiledev.spotifyroulette.network.GameManager
 import com.mobiledev.spotifyroulette.network.GameManagerListener
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 
 class LobbyActivity : AppCompatActivity(), GameManagerListener {
 
@@ -97,6 +98,10 @@ class LobbyActivity : AppCompatActivity(), GameManagerListener {
             startActivity(intent)
             finish()
         }
+    }
+
+    override fun onNewRound(payload: RoundStartPayload) {
+        // Handled inside GamePlayActivity once gameplay begins
     }
 
     private fun leaveLobby() {
