@@ -19,6 +19,7 @@ class PlayerVotingAdapter(
 ) : RecyclerView.Adapter<PlayerVotingAdapter.PlayerViewHolder>() {
 
     private val selectedPlayerIds = mutableSetOf<String>()
+    private var isVotingEnabled: Boolean = true
 
     // Predefined palette of player colors
     private val playerColors = listOf(
@@ -32,6 +33,19 @@ class PlayerVotingAdapter(
     @SuppressLint("NotifyDataSetChanged")
     fun updatePlayers(newPlayers: List<Player>) {
         players = newPlayers
+        notifyDataSetChanged()
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun setVotingEnabled(enabled: Boolean) {
+        isVotingEnabled = enabled
+        notifyDataSetChanged()
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun resetSelection() {
+        selectedPlayerIds.clear()
+        isVotingEnabled = true
         notifyDataSetChanged()
     }
 
@@ -77,7 +91,10 @@ class PlayerVotingAdapter(
                 nameText.setTextColor(ContextCompat.getColor(itemView.context, R.color.white))
             }
 
+            card.isEnabled = isVotingEnabled
             card.setOnClickListener {
+                if (!isVotingEnabled) return@setOnClickListener
+
                 if (selectedPlayerIds.contains(player.endpointID)) {
                     selectedPlayerIds.remove(player.endpointID)
                 } else {

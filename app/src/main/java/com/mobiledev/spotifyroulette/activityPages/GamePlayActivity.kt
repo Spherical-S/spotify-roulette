@@ -1,6 +1,9 @@
 package com.mobiledev.spotifyroulette.activityPages
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
@@ -25,6 +28,11 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
     private lateinit var containerGameOver: View
     private lateinit var votingAdapter: PlayerVotingAdapter
     private lateinit var playerVotingRecycler: RecyclerView
+    private lateinit var btnSubmitVote: Button
+
+    private val ackTimeoutHandler = Handler(Looper.getMainLooper())
+    private var ackTimeoutRunnable: Runnable? = null
+    private var isAckReceived = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,11 +46,31 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerRoundResults = findViewById(R.id.containerRoundResults)
         containerGameOver = findViewById(R.id.containerGameOver)
 
+        // Set enabled false by default since no players are selected yet
+        btnSubmitVote = findViewById(R.id.btnSubmitVote)
+        btnSubmitVote.isEnabled = false
+
         playerVotingRecycler = findViewById(R.id.playerVotingRecycler)
         votingAdapter = PlayerVotingAdapter { selected ->
-            // Callback when user selects/unselects players
+            // Enable submit vote button only when at least 1 player is selected and vote not acknowledged
+            if (!isAckReceived) {
+                btnSubmitVote.isEnabled = selected.isNotEmpty()
+            }
         }
         playerVotingRecycler.adapter = votingAdapter
+
+        btnSubmitVote.setOnClickListener {
+            val selected = votingAdapter.getSelectedPlayers()
+            if (selected.isEmpty()) return@setOnClickListener
+
+            // Disable submit button, update text, and lock player voting cards
+            btnSubmitVote.isEnabled = false
+            btnSubmitVote.text = getString(R.string.submitting_vote)
+            votingAdapter.setVotingEnabled(false)
+
+            isAckReceived = false
+            submitVoteWithTimeout(selected)
+        }
 
         // Intercept back gesture / back button to cleanly leave the game lobby and pause audio
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -60,6 +88,26 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
 
         showLoadingState()
         GameManager.checkIfRoundStarted()
+    }
+
+    private fun submitVoteWithTimeout(selectedPlayers: List<Player>) {
+        Log.i(TAG, "Submitting vote for ${selectedPlayers.map { it.displayName }}...")
+        GameManager.requestVote(selectedPlayers)
+
+        cancelAckTimeout()
+
+        ackTimeoutRunnable = Runnable {
+            if (!isAckReceived) {
+                Log.w(TAG, "No vote ACK received within 3 seconds. Re-sending vote request...")
+                submitVoteWithTimeout(selectedPlayers)
+            }
+        }
+        ackTimeoutHandler.postDelayed(ackTimeoutRunnable!!, 3000)
+    }
+
+    private fun cancelAckTimeout() {
+        ackTimeoutRunnable?.let { ackTimeoutHandler.removeCallbacks(it) }
+        ackTimeoutRunnable = null
     }
 
     override fun onPlayersUpdated(players: List<Player>) {
@@ -81,10 +129,29 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         }
     }
 
+    override fun onAcknowledgeVote(votedForPlayers: List<Player>) {
+        runOnUiThread {
+            isAckReceived = true
+            cancelAckTimeout()
+
+            btnSubmitVote.isEnabled = false
+            btnSubmitVote.text = getString(R.string.vote_recorded)
+            votingAdapter.setVotingEnabled(false)
+
+            Toast.makeText(this, "Vote Recorded!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // Listener callback fired when a new round payload is received
     override fun onNewRound(payload: RoundStartPayload) {
         runOnUiThread {
+            isAckReceived = false
+            cancelAckTimeout()
+
             showVotingState()
+            btnSubmitVote.isEnabled = false
+            btnSubmitVote.text = getString(R.string.submit_vote)
+            votingAdapter.resetSelection()
 
             // Update round header, song title, and artist using string formatting
             findViewById<TextView>(R.id.roundTitleText).text = getString(R.string.round_number, payload.roundNumber)
@@ -133,8 +200,13 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelAckTimeout()
         if (GameManager.listener == this) {
             GameManager.listener = null
         }
+    }
+
+    companion object {
+        private const val TAG = "GamePlayActivity"
     }
 }

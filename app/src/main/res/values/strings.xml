@@ -44,4 +44,6 @@
     <string name="now_playing_placeholder">Now Playing...</string>
     <string name="unknown_artist_placeholder">Unknown Artist</string>
     <string name="submit_vote">Vote</string>
+    <string name="submitting_vote">Submitting...</string>
+    <string name="vote_recorded">Vote Recorded ✓</string>
 </resources>
