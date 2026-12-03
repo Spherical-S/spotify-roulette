@@ -7,6 +7,7 @@ import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
+import com.mobiledev.spotifyroulette.network.model.VotePayload
 import com.mobiledev.spotifyroulette.network.model.VotingData
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
@@ -30,6 +31,9 @@ interface GameManagerListener {
 
     // Called when a new round starts, providing the front-end UI with the round payload
     fun onNewRound(payload: RoundStartPayload)
+
+    // Called when a vote is acknowledged by host, confirming the list of players voted for
+    fun onAcknowledgeVote(votedForPlayers: List<Player>) {}
 }
 
 // Centralized singleton manager controlling the overall state of the game
@@ -41,6 +45,9 @@ object GameManager {
 
     private const val TAG = "GameManager"
     const val WINNING_SCORE = 50
+    const val POINTS_CORRECT_GUESS = 3
+    const val POINTS_INCORRECT_GUESS = -2
+    const val MAX_SPEED_BONUS = 5
 
     lateinit var lobbyManager: LobbyManager
         private set
@@ -91,11 +98,8 @@ object GameManager {
 
     // --- Voting & Points State ---
 
-    // Key: Player, Value: VotingData (list of players who voted for this player, points earned in the current round)
+    // Key: Player, Value: VotingData (list of players this voter guessed, points earned in the current round)
     val currentRoundRegisteredVotes: ConcurrentHashMap<Player, VotingData> = ConcurrentHashMap()
-
-    // Holds players whose votes have been acknowledged in the current round
-    val receivedVotesFrom: CopyOnWriteArrayList<Player> = CopyOnWriteArrayList()
 
     // Key: Player, Value: Total cumulative points across all rounds
     val totalPointsPerPlayer: ConcurrentHashMap<Player, Int> = ConcurrentHashMap()
@@ -131,7 +135,6 @@ object GameManager {
 
     // Resets round-specific voting data when a new round begins
     fun resetRoundState() {
-        receivedVotesFrom.clear()
         currentRoundRegisteredVotes.clear()
     }
 
@@ -206,9 +209,11 @@ object GameManager {
     }
 
     // Called by Host when a player disconnects from the lobby.
-    // Removes the player and their song associations, and broadcasts the updated list to remaining clients.
+    // Removes the player and their song associations, cleans up round votes, and broadcasts the updated list to remaining clients.
     fun removePlayerByEndpointId(endpointId: String) {
         connectedPlayers.removeAll { it.endpointID == endpointId }
+        currentRoundRegisteredVotes.keys.removeAll { it.endpointID == endpointId }
+        totalPointsPerPlayer.keys.removeAll { it.endpointID == endpointId }
 
         // Remove player's song associations from host songMap
         val iterator = songMap.entries.iterator()
@@ -223,6 +228,17 @@ object GameManager {
 
         notifyPlayersUpdated()
         broadcastPlayerList()
+
+        // if only 1 player remains (the host), disband the game session
+        if (connectedPlayers.size < 2) {
+            Log.i(TAG, "Only 1 player remaining in active game. Disbanding game session...")
+            notifyStatusMessage("Not enough players remaining. Disbanding game.")
+            handleHostDisconnected()
+            return
+        }
+
+        // Check if remaining connected players have all voted to avoid softlocking active round
+        checkRoundCompletion()
     }
 
     // Called by Client when an updated player list is received from the host.
@@ -383,6 +399,8 @@ object GameManager {
     // Called when a round start payload is received (via client network callback or host local start).
     // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
     fun handleRoundStart(payload: RoundStartPayload) {
+        resetRoundState()
+
         // Set backend round state
         currentRoundPayload = payload
         currentSong = payload.song
@@ -407,14 +425,109 @@ object GameManager {
     // 7. VOTING & ROUND MANAGEMENT
     // =========================================================================
 
-    // Host-side stub: Called when host receives SUBMIT_VOTE message from client or local submission
-    fun registerVote(voterEndpointId: String, votedForEndpointIds: List<String>) {
-        Log.d(TAG, "registerVote stub called for voter $voterEndpointId with votes for $votedForEndpointIds")
+    // Initiates a vote request from the local user (Host or Client) for a list of selected players.
+    fun requestVote(votedForPlayers: List<Player>) {
+        val me = localPlayer ?: return
+        val votedForEndpointIds = votedForPlayers.map { it.endpointID }
+
+        if (isHost) {
+            // Host processes vote locally without network transmission
+            registerVote(me.endpointID, votedForEndpointIds)
+        } else {
+            // Client transmits SUBMIT_VOTE message to the host
+            val hostEndpoint = lobbyManager.hostEndpointId ?: return
+            val payload = VotePayload(voterEndpointId = me.endpointID, votedForEndpointIds = votedForEndpointIds)
+            val message = LobbyMessage.create(MessageType.SUBMIT_VOTE, payload)
+            lobbyManager.sendPayload(hostEndpoint, message)
+        }
     }
 
-    // Client-side stub: Called when client receives ACKNOWLEDGE_VOTE message from host
+    // Called on the Host device when a vote request is received (from client or local host).
+    // Validates voter, calculates guess score & speed bonus, stores vote, updates cumulative scores,
+    // sends acknowledgement to voter, and triggers endRound() if all players have voted.
+    @Synchronized
+    fun registerVote(voterEndpointId: String, votedForEndpointIds: List<String>) {
+        if (!isHost) return
+
+        val voter = connectedPlayers.find { it.endpointID == voterEndpointId }
+        if (voter == null) {
+            Log.w(TAG, "registerVote ignored: unknown voter endpoint ID '$voterEndpointId'")
+            return
+        }
+
+        // Ignore duplicate votes from the same player in the current round
+        if (currentRoundRegisteredVotes.containsKey(voter)) {
+            Log.w(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
+            return
+        }
+
+        // Voter sequence index before adding this vote (0 for 1st voter, 1 for 2nd voter, etc.)
+        val voterSequenceIndex = currentRoundRegisteredVotes.size
+
+        // Determine actual song owners
+        val actualOwners = songMap[currentSong] ?: emptyList()
+        val actualOwnerIds = actualOwners.map { it.endpointID }.toSet()
+
+        // Calculate guess points (+3 for correct guess, -2 for incorrect guess)
+        var guessPoints = 0
+        var correctCount = 0
+        for (votedId in votedForEndpointIds) {
+            if (actualOwnerIds.contains(votedId)) {
+                guessPoints += POINTS_CORRECT_GUESS
+                correctCount++
+            } else {
+                guessPoints += POINTS_INCORRECT_GUESS
+            }
+        }
+
+        // Speed bonus: +5 for 1st, +4 for 2nd, +3 for 3rd... ONLY if voter made at least 1 correct guess
+        val speedBonus = if (correctCount > 0) maxOf(0, MAX_SPEED_BONUS - voterSequenceIndex) else 0
+        val totalRoundPoints = guessPoints + speedBonus
+
+        // Map voted endpoint IDs to Player objects
+        val votedForPlayers = connectedPlayers.filter { votedForEndpointIds.contains(it.endpointID) }
+
+        // Store vote record and update cumulative player score
+        currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
+        totalPointsPerPlayer[voter] = (totalPointsPerPlayer[voter] ?: 0) + totalRoundPoints
+
+        Log.i(TAG, "Registered vote for '${voter.displayName}' (sequence #$voterSequenceIndex): +$guessPoints guess pts, +$speedBonus speed bonus = $totalRoundPoints total round pts")
+
+        // Construct acknowledgement payload
+        val ackPayload = VoteAckPayload(voterEndpointId = voterEndpointId, votedForEndpointIds = votedForEndpointIds)
+
+        // Send acknowledgement to voter
+        if (voter.isHost) {
+            handleAcknowledgeVote(ackPayload)
+        } else {
+            val ackMessage = LobbyMessage.create(MessageType.ACKNOWLEDGE_VOTE, ackPayload)
+            lobbyManager.sendPayload(voterEndpointId, ackMessage)
+        }
+
+        // Check if all connected players have voted
+        checkRoundCompletion()
+    }
+
+    // Helper to check if all connected players have voted, triggering end of round if complete
+    private fun checkRoundCompletion() {
+        if (gameStarted && connectedPlayers.isNotEmpty() && currentRoundRegisteredVotes.size >= connectedPlayers.size) {
+            endRound()
+        }
+    }
+
+    // Called on Host or Client when vote acknowledgement is confirmed.
+    // Maps acknowledged endpoint IDs to Player objects and notifies the UI listener.
     fun handleAcknowledgeVote(ackPayload: VoteAckPayload) {
-        Log.d(TAG, "handleAcknowledgeVote stub called for voter ${ackPayload.voterEndpointId} with votes for ${ackPayload.votedForEndpointIds}")
+        val votedForPlayers = connectedPlayers.filter { ackPayload.votedForEndpointIds.contains(it.endpointID) }
+        Log.i(TAG, "Vote acknowledged. Confirmed voted players: ${votedForPlayers.map { it.displayName }}")
+        listener?.onAcknowledgeVote(votedForPlayers)
+    }
+
+    // Triggers end of round handling on the host (Stub for Ticket 5).
+    fun endRound() {
+        Log.i(TAG, "endRound() triggered! Total registered votes this round: ${currentRoundRegisteredVotes.size}/${connectedPlayers.size}")
+        Log.i(TAG, "Round votes: $currentRoundRegisteredVotes")
+        Log.i(TAG, "Cumulative score standings: $totalPointsPerPlayer")
     }
 
     // =========================================================================
