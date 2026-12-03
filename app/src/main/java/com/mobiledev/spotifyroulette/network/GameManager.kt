@@ -343,6 +343,7 @@ object GameManager {
         songMap.clear()
         sentSongIds.clear()
         playedSongs.clear()
+        currentRoundPayload = null
         currentSong = null
         isHost = false
         hostPlayer = null
