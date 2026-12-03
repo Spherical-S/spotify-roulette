@@ -7,6 +7,7 @@ import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
+import com.mobiledev.spotifyroulette.network.model.VotingData
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
@@ -88,6 +89,17 @@ object GameManager {
     // Current rounds payload
     var currentRoundPayload: RoundStartPayload? = null
 
+    // --- Voting & Points State ---
+
+    // Key: Player, Value: VotingData (list of players who voted for this player, points earned in the current round)
+    val currentRoundRegisteredVotes: ConcurrentHashMap<Player, VotingData> = ConcurrentHashMap()
+
+    // Holds players whose votes have been acknowledged in the current round
+    val receivedVotesFrom: CopyOnWriteArrayList<Player> = CopyOnWriteArrayList()
+
+    // Key: Player, Value: Total cumulative points across all rounds
+    val totalPointsPerPlayer: ConcurrentHashMap<Player, Int> = ConcurrentHashMap()
+
     // --- UI Listener ---
 
     // Active listener for UI updates
@@ -117,15 +129,28 @@ object GameManager {
         notifyPlayersUpdated()
     }
 
+    // Resets round-specific voting data when a new round begins
+    fun resetRoundState() {
+        receivedVotesFrom.clear()
+        currentRoundRegisteredVotes.clear()
+    }
+
+    // Resets cumulative game state when restarting the game with the same players
+    fun resetGameState() {
+        resetRoundState()
+        totalPointsPerPlayer.clear()
+        playedSongs.clear()
+        nextRoundNumber = 0
+        currentRoundPayload = null
+        currentSong = null
+    }
+
     // Resets all GameManager internal state.
     private fun resetState() {
         connectedPlayers.clear()
         songMap.clear()
         sentSongIds.clear()
-        playedSongs.clear()
-        currentRoundPayload = null
-        nextRoundNumber = 0
-        currentSong = null
+        resetGameState()
         isHost = false
         hostPlayer = null
         localPlayer = null
