@@ -118,6 +118,7 @@ This document outlines how the in-game flow works (the `GameInProgress` activity
 - [ ] Fix any annoying bugs.
 - [ ] Test and fix all edge cases with players or host leaving mid game
 - [ ] Experiment with adding timer for voting period
+- [ ] Remove redundant toast messages
 
 ---
 
