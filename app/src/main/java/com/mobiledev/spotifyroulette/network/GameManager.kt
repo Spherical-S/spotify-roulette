@@ -73,6 +73,9 @@ object GameManager {
     // Has the game started?
     var gameStarted: Boolean = false
 
+    // Tracks the next round number
+    var nextRoundNumber: Int = 0
+
     // Initializes GameManager with application context and prepares LobbyManager.
     // Must be called before starting or joining a lobby.
     fun init(context: Context) {
@@ -265,7 +268,7 @@ object GameManager {
         SpotifyRemoteManager.playTrack(selectedSong.spotifyId)
 
         // Compute next round number and assemble round payload
-        val nextRoundNumber = (currentRoundPayload?.roundNumber ?: 0) + 1
+        nextRoundNumber++
         val payload = RoundStartPayload(
             roundNumber = nextRoundNumber,
             song = selectedSong,
@@ -344,6 +347,7 @@ object GameManager {
         sentSongIds.clear()
         playedSongs.clear()
         currentRoundPayload = null
+        nextRoundNumber = 0
         currentSong = null
         isHost = false
         hostPlayer = null
