@@ -6,6 +6,7 @@ import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
+import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
@@ -378,7 +379,21 @@ object GameManager {
     }
 
     // =========================================================================
-    // 7. UI NOTIFICATIONS & CALLBACKS
+    // 7. VOTING & ROUND MANAGEMENT
+    // =========================================================================
+
+    // Host-side stub: Called when host receives SUBMIT_VOTE message from client or local submission
+    fun registerVote(voterEndpointId: String, votedForEndpointIds: List<String>) {
+        Log.d(TAG, "registerVote stub called for voter $voterEndpointId with votes for $votedForEndpointIds")
+    }
+
+    // Client-side stub: Called when client receives ACKNOWLEDGE_VOTE message from host
+    fun handleAcknowledgeVote(ackPayload: VoteAckPayload) {
+        Log.d(TAG, "handleAcknowledgeVote stub called for voter ${ackPayload.voterEndpointId} with votes for ${ackPayload.votedForEndpointIds}")
+    }
+
+    // =========================================================================
+    // 8. UI NOTIFICATIONS & CALLBACKS
     // =========================================================================
 
     // Sends a status or info message to the UI listener.
