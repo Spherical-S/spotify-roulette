@@ -1,5 +1,6 @@
 package com.mobiledev.spotifyroulette.activityPages
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
@@ -11,6 +12,7 @@ import com.mobiledev.spotifyroulette.adapter.PlayerAdapter
 import com.mobiledev.spotifyroulette.network.GameManager
 import com.mobiledev.spotifyroulette.network.GameManagerListener
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 
 class LobbyActivity : AppCompatActivity(), GameManagerListener {
 
@@ -59,7 +61,7 @@ class LobbyActivity : AppCompatActivity(), GameManagerListener {
 
         btnStartGame.setOnClickListener {
             if (GameManager.isHost) {
-                GameManager.startGame()
+                GameManager.startGame(this)
             }
         }
     }
@@ -89,11 +91,17 @@ class LobbyActivity : AppCompatActivity(), GameManagerListener {
         }
     }
 
-    // Called when the host triggers starting the game (real implementation TBD)
+    // Called when the host triggers starting the game
     override fun onGameStarted() {
         runOnUiThread {
-            Toast.makeText(this, "Starting game...", Toast.LENGTH_SHORT).show()
+            val intent = Intent(this, GamePlayActivity::class.java)
+            startActivity(intent)
+            finish()
         }
+    }
+
+    override fun onNewRound(payload: RoundStartPayload) {
+        // Handled inside GamePlayActivity once gameplay begins
     }
 
     private fun leaveLobby() {

@@ -15,6 +15,9 @@ object SpotifyRemoteManager {
     // The actual remote object that is connected to the app
     private var spotifyAppRemote: SpotifyAppRemote? = null
 
+    // Holds a pending track URI to play once connection completes asynchronously
+    private var pendingTrackUri: String? = null
+
     // Requests to connect to the users local Spotify app. Returns true if the connection
     // is successful or false if there was a failure
     fun connect(context: Context): Boolean {
@@ -35,6 +38,13 @@ object SpotifyRemoteManager {
                 spotifyAppRemote = appRemote
                 Log.d(TAG, "Connected to Spotify App Remote")
                 result = true
+
+                // Play any track that was queued while Spotify was connecting
+                pendingTrackUri?.let { uri ->
+                    appRemote.playerApi.play(uri)
+                    Log.d(TAG, "Playing queued track on connect: $uri")
+                    pendingTrackUri = null
+                }
             }
 
             // Most likely no app installed, or not logged in on the local Spotify app.
@@ -46,6 +56,33 @@ object SpotifyRemoteManager {
         })
 
         return result
+    }
+
+    // Plays a track given its Spotify track ID or full URI via Spotify App Remote
+    fun playTrack(spotifyTrackId: String) {
+        val uri = if (spotifyTrackId.startsWith("spotify:track:")) {
+            spotifyTrackId
+        } else {
+            "spotify:track:$spotifyTrackId"
+        }
+
+        val remote = spotifyAppRemote
+        if (remote != null && remote.isConnected) {
+            remote.playerApi.play(uri)
+            Log.d(TAG, "Playing track: $uri")
+        } else {
+            Log.w(TAG, "SpotifyAppRemote is connecting... Queueing track $uri for playback on connect")
+            pendingTrackUri = uri
+        }
+    }
+
+    // Pauses playback via Spotify App Remote
+    fun pauseTrack() {
+        val remote = spotifyAppRemote
+        if (remote != null && remote.isConnected) {
+            remote.playerApi.pause()
+            Log.d(TAG, "Paused track playback")
+        }
     }
 
     fun disconnect() {

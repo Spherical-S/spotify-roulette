@@ -5,7 +5,9 @@ import android.util.Log
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
+import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -23,6 +25,9 @@ interface GameManagerListener {
 
     // Called when the game is started by the host
     fun onGameStarted()
+
+    // Called when a new round starts, providing the front-end UI with the round payload
+    fun onNewRound(payload: RoundStartPayload)
 }
 
 // Centralized singleton manager controlling the overall state of the game
@@ -53,8 +58,20 @@ object GameManager {
     // Tracks song IDs that have already been sent to the host (Client only)
     private val sentSongIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    // Tracks songs that have already been played in the current game session
+    private val playedSongs: MutableSet<Song> = ConcurrentHashMap.newKeySet()
+
+    // Holds the current active song selected for the round
+    var currentSong: Song? = null
+
     // Active listener for UI updates
     var listener: GameManagerListener? = null
+
+    // Current rounds payload
+    var currentRoundPayload: RoundStartPayload? = null
+
+    // Has the game started?
+    var gameStarted: Boolean = false
 
     // Initializes GameManager with application context and prepares LobbyManager.
     // Must be called before starting or joining a lobby.
@@ -188,17 +205,84 @@ object GameManager {
     }
 
     // Triggers starting the game.
-    // If called by host, broadcasts a START_GAME message to all connected clients.
-    fun startGame() {
+    // If called by host, validates song pool, connects Spotify Remote, and broadcasts START_GAME.
+    fun startGame(context: Context) {
         if (isHost) {
+            if (connectedPlayers.size < 2) {
+                notifyStatusMessage("Cannot start game: Not enough players")
+                return
+            }
+            if (songMap.isEmpty()) {
+                notifyStatusMessage("Cannot start game: No song data")
+                return
+            }
+            val remoteConnected = SpotifyRemoteManager.connect(context)
+            if (!remoteConnected) {
+                notifyStatusMessage("Couldn't connect to Spotify Remote... No playback will be available")
+            }
             val message = LobbyMessage.create(MessageType.START_GAME)
             lobbyManager.broadcastPayload(message)
             handleGameStarted()
+
+            // Start the first round automatically when the game begins
+            startNewRound()
         }
+    }
+
+    // Called when a round start payload is received (via client network callback or host local start).
+    // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
+    fun handleRoundStart(payload: RoundStartPayload) {
+        // Set backend round state
+        currentRoundPayload = payload
+        currentSong = payload.song
+
+        // Only update UI if the game has already started on this device.
+        // Guards against race conditions where ROUND_START arrives before the client opens GamePlayActivity.
+        if (gameStarted) {
+            listener?.onNewRound(payload)
+        }
+    }
+
+    // Called once after GamePlayActivity initializes to check if the round start payload was already received.
+    // Resolves edge cases where the round start message arrives slightly before the game start navigation completes.
+    fun checkIfRoundStarted() {
+        val payload = currentRoundPayload
+        if (payload != null && gameStarted) {
+            listener?.onNewRound(payload)
+        }
+    }
+
+    // Called by the Host device to select a song, begin audio playback,
+    // construct the round payload, broadcast it to all clients, and update host state.
+    fun startNewRound() {
+        // Only the host should initiate new rounds
+        if (!isHost) return
+
+        // Select a random song from the song pool using the helper method
+        val selectedSong = selectRandomSong()
+
+        // Start audio playback via Spotify Remote Manager
+        SpotifyRemoteManager.playTrack(selectedSong.spotifyId)
+
+        // Compute next round number and assemble round payload
+        val nextRoundNumber = (currentRoundPayload?.roundNumber ?: 0) + 1
+        val payload = RoundStartPayload(
+            roundNumber = nextRoundNumber,
+            song = selectedSong,
+            eligiblePlayers = connectedPlayers.toList()
+        )
+
+        // Broadcast the ROUND_START network message to all connected client devices
+        val message = LobbyMessage.create(MessageType.ROUND_START, payload)
+        lobbyManager.broadcastPayload(message)
+
+        // 5. Update local host game data and UI listener
+        handleRoundStart(payload)
     }
 
     // Called when the game is started (either by host locally or via network message on client).
     fun handleGameStarted() {
+        gameStarted = true
         listener?.onGameStarted()
     }
 
@@ -211,6 +295,11 @@ object GameManager {
 
     // Leaves the current lobby and resets state.
     fun leaveLobby() {
+        SpotifyRemoteManager.pauseTrack() // Stop music playback
+
+        // Clear listener to prevent redundant disconnect callback when leaving voluntarily
+        listener = null
+
         lobbyManager.stopAll()
         resetState()
         notifyPlayersUpdated()
@@ -234,13 +323,30 @@ object GameManager {
         }
     }
 
+    // Selects a random song from the songMap pool.
+    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
+    // resets the played songs pool and picks again.
+    fun selectRandomSong(): Song {
+        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
+        if (availableSongs.isEmpty()) {
+            playedSongs.clear()
+            availableSongs = songMap.keys.toList()
+        }
+        val selectedSong = availableSongs.random()
+        playedSongs.add(selectedSong)
+        return selectedSong
+    }
+
     // Resets all GameManager internal state.
     private fun resetState() {
         connectedPlayers.clear()
         songMap.clear()
         sentSongIds.clear()
+        playedSongs.clear()
+        currentSong = null
         isHost = false
         hostPlayer = null
         localPlayer = null
+        gameStarted = false
     }
 }
