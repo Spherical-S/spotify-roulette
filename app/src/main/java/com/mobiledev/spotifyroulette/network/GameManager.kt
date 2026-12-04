@@ -101,9 +101,6 @@ object GameManager {
     // Key: Player, Value: VotingData (list of players this voter guessed, points earned in the current round)
     val currentRoundRegisteredVotes: ConcurrentHashMap<Player, VotingData> = ConcurrentHashMap()
 
-    // Key: Player, Value: Total cumulative points across all rounds
-    val totalPointsPerPlayer: ConcurrentHashMap<Player, Int> = ConcurrentHashMap()
-
     // --- UI Listener ---
 
     // Active listener for UI updates
@@ -141,7 +138,9 @@ object GameManager {
     // Resets cumulative game state when restarting the game with the same players
     fun resetGameState() {
         resetRoundState()
-        totalPointsPerPlayer.clear()
+        for (i in connectedPlayers.indices) {
+            connectedPlayers[i] = connectedPlayers[i].copy(score = 0)
+        }
         playedSongs.clear()
         nextRoundNumber = 0
         currentRoundPayload = null
@@ -213,7 +212,6 @@ object GameManager {
     fun removePlayerByEndpointId(endpointId: String) {
         connectedPlayers.removeAll { it.endpointID == endpointId }
         currentRoundRegisteredVotes.keys.removeAll { it.endpointID == endpointId }
-        totalPointsPerPlayer.keys.removeAll { it.endpointID == endpointId }
 
         // Remove player's song associations from host songMap
         val iterator = songMap.entries.iterator()
@@ -487,9 +485,13 @@ object GameManager {
         // Map voted endpoint IDs to Player objects
         val votedForPlayers = connectedPlayers.filter { votedForEndpointIds.contains(it.endpointID) }
 
-        // Store vote record and update cumulative player score
+        // Store vote record and update cumulative player score in connectedPlayers list
         currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
-        totalPointsPerPlayer[voter] = (totalPointsPerPlayer[voter] ?: 0) + totalRoundPoints
+        val playerIndex = connectedPlayers.indexOfFirst { it.endpointID == voterEndpointId }
+        if (playerIndex != -1) {
+            val updatedPlayer = connectedPlayers[playerIndex].copy(score = connectedPlayers[playerIndex].score + totalRoundPoints)
+            connectedPlayers[playerIndex] = updatedPlayer
+        }
 
         Log.i(TAG, "Registered vote for '${voter.displayName}' (sequence #$voterSequenceIndex): +$guessPoints guess pts, +$speedBonus speed bonus = $totalRoundPoints total round pts")
 
@@ -527,7 +529,7 @@ object GameManager {
     fun endRound() {
         Log.i(TAG, "endRound() triggered! Total registered votes this round: ${currentRoundRegisteredVotes.size}/${connectedPlayers.size}")
         Log.i(TAG, "Round votes: $currentRoundRegisteredVotes")
-        Log.i(TAG, "Cumulative score standings: $totalPointsPerPlayer")
+        Log.i(TAG, "Cumulative score standings: ${connectedPlayers.map { "${it.displayName}: ${it.score}" }}")
     }
 
     // =========================================================================
