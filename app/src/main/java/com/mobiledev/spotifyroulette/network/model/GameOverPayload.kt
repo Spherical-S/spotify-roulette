@@ -1,5 +1,6 @@
 package com.mobiledev.spotifyroulette.network.model
 
 data class GameOverPayload(
-    val finalStandings: List<Player>
+    val winner: Player,
+    val finalStandings: List<Player>,
 )
