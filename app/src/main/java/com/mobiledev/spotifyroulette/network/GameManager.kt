@@ -6,6 +6,9 @@ import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
+import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
+import com.mobiledev.spotifyroulette.network.model.VotePayload
+import com.mobiledev.spotifyroulette.network.model.VotingData
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.SpotifyRemoteManager
 import com.mobiledev.spotifyroulette.spotify.model.Song
@@ -28,16 +31,31 @@ interface GameManagerListener {
 
     // Called when a new round starts, providing the front-end UI with the round payload
     fun onNewRound(payload: RoundStartPayload)
+
+    // Called when a vote is acknowledged by host, confirming the list of players voted for
+    fun onAcknowledgeVote(votedForPlayers: List<Player>) {}
 }
 
 // Centralized singleton manager controlling the overall state of the game
 object GameManager {
 
+    // =========================================================================
+    // 1. CONSTANTS & SERVICE DEPENDENCIES
+    // =========================================================================
+
     private const val TAG = "GameManager"
     const val WINNING_SCORE = 50
+    const val POINTS_CORRECT_GUESS = 3
+    const val POINTS_INCORRECT_GUESS = -1
 
     lateinit var lobbyManager: LobbyManager
         private set
+
+    // =========================================================================
+    // 2. GAME & NETWORK STATE PROPERTIES
+    // =========================================================================
+
+    // --- Player & Host State ---
 
     var isHost: Boolean = false
         private set
@@ -52,6 +70,8 @@ object GameManager {
 
     val connectedPlayers: CopyOnWriteArrayList<Player> = CopyOnWriteArrayList()
 
+    // --- Song Data & Tracking ---
+
     // Key: Song object, Value: List of players who have this song in their library (Host only)
     val songMap: ConcurrentHashMap<Song, CopyOnWriteArrayList<Player>> = ConcurrentHashMap()
 
@@ -64,17 +84,30 @@ object GameManager {
     // Holds the current active song selected for the round
     var currentSong: Song? = null
 
-    // Active listener for UI updates
-    var listener: GameManagerListener? = null
-
-    // Current rounds payload
-    var currentRoundPayload: RoundStartPayload? = null
+    // --- Game & Round Progress ---
 
     // Has the game started?
     var gameStarted: Boolean = false
 
     // Tracks the next round number
     var nextRoundNumber: Int = 0
+
+    // Current rounds payload
+    var currentRoundPayload: RoundStartPayload? = null
+
+    // --- Voting & Points State ---
+
+    // Key: Player, Value: VotingData (list of players this voter guessed, points earned in the current round)
+    val currentRoundRegisteredVotes: ConcurrentHashMap<Player, VotingData> = ConcurrentHashMap()
+
+    // --- UI Listener ---
+
+    // Active listener for UI updates
+    var listener: GameManagerListener? = null
+
+    // =========================================================================
+    // 3. INITIALIZATION & LIFECYCLE MANAGEMENT
+    // =========================================================================
 
     // Initializes GameManager with application context and prepares LobbyManager.
     // Must be called before starting or joining a lobby.
@@ -83,6 +116,51 @@ object GameManager {
             lobbyManager = LobbyManager(context.applicationContext)
         }
     }
+
+    // Leaves the current lobby and resets state.
+    fun leaveLobby() {
+        SpotifyRemoteManager.pauseTrack() // Stop music playback
+
+        // Clear listener to prevent redundant disconnect callback when leaving voluntarily
+        listener = null
+
+        lobbyManager.stopAll()
+        resetState()
+        notifyPlayersUpdated()
+    }
+
+    // Resets round-specific voting data when a new round begins
+    fun resetRoundState() {
+        currentRoundRegisteredVotes.clear()
+    }
+
+    // Resets cumulative game state when restarting the game with the same players
+    fun resetGameState() {
+        resetRoundState()
+        for (i in connectedPlayers.indices) {
+            connectedPlayers[i] = connectedPlayers[i].copy(score = 0)
+        }
+        playedSongs.clear()
+        nextRoundNumber = 0
+        currentRoundPayload = null
+        currentSong = null
+    }
+
+    // Resets all GameManager internal state.
+    private fun resetState() {
+        connectedPlayers.clear()
+        songMap.clear()
+        sentSongIds.clear()
+        resetGameState()
+        isHost = false
+        hostPlayer = null
+        localPlayer = null
+        gameStarted = false
+    }
+
+    // =========================================================================
+    // 4. LOBBY & PLAYER MANAGEMENT
+    // =========================================================================
 
     // Starts advertising this device as a host lobby
     // Uses CurrentUser as the source of truth for display name
@@ -129,9 +207,10 @@ object GameManager {
     }
 
     // Called by Host when a player disconnects from the lobby.
-    // Removes the player and their song associations, and broadcasts the updated list to remaining clients.
+    // Removes the player and their song associations, cleans up round votes, and broadcasts the updated list to remaining clients.
     fun removePlayerByEndpointId(endpointId: String) {
         connectedPlayers.removeAll { it.endpointID == endpointId }
+        currentRoundRegisteredVotes.keys.removeAll { it.endpointID == endpointId }
 
         // Remove player's song associations from host songMap
         val iterator = songMap.entries.iterator()
@@ -146,20 +225,58 @@ object GameManager {
 
         notifyPlayersUpdated()
         broadcastPlayerList()
+
+        // if only 1 player remains (the host), disband the game session
+        if (connectedPlayers.size < 2) {
+            Log.i(TAG, "Only 1 player remaining in active game. Disbanding game session...")
+            notifyStatusMessage("Not enough players remaining. Disbanding game.")
+            handleHostDisconnected()
+            return
+        }
+
+        // Check if remaining connected players have all voted to avoid softlocking active round
+        checkRoundCompletion()
     }
 
-    // Adds a batch of songs associated with a player to the host's songMap
-    fun addPlayerSongs(player: Player, songs: List<Song>) {
-        if (!isHost) return
+    // Called by Client when an updated player list is received from the host.
+    // Synchronizes local player list and updates hostPlayer reference.
+    fun updatePlayerListFromHost(updatedList: List<Player>) {
+        connectedPlayers.clear()
+        connectedPlayers.addAll(updatedList)
 
-        for (song in songs) {
-            val playerList = songMap.getOrPut(song) { CopyOnWriteArrayList() }
-            if (playerList.none { it.endpointID == player.endpointID }) {
-                playerList.add(player)
+        // Find and assign hostPlayer directly from the synced player list
+        hostPlayer = connectedPlayers.find { it.isHost }
+
+        // Sync localPlayer's endpointID with the actual endpointID assigned by the host
+        val currentDisplayName = localPlayer?.displayName
+        if (currentDisplayName != null) {
+            val syncedLocalPlayer = connectedPlayers.find { !it.isHost && it.displayName == currentDisplayName }
+            if (syncedLocalPlayer != null) {
+                localPlayer = syncedLocalPlayer
             }
         }
-        Log.d(TAG, "Host songMap updated. Total unique tracks in pool: ${songMap.size}")
+
+        notifyPlayersUpdated()
     }
+
+    // Called when the host leaves or closes the lobby.
+    // Notifies UI and cleans up lobby state.
+    fun handleHostDisconnected() {
+        listener?.onHostDisconnected()
+        leaveLobby()
+    }
+
+    // Broadcasts the current connectedPlayers list to all connected clients (Host only).
+    private fun broadcastPlayerList() {
+        if (isHost) {
+            val message = LobbyMessage.create(MessageType.PLAYER_LIST_SYNC, connectedPlayers)
+            lobbyManager.broadcastPayload(message)
+        }
+    }
+
+    // =========================================================================
+    // 5. SONG SYNCHRONIZATION & SELECTION
+    // =========================================================================
 
     // Synchronizes the local user's songs with the host (either updating local host songMap or sending via network)
     fun syncLocalSongsWithHost() {
@@ -186,26 +303,36 @@ object GameManager {
         }
     }
 
-    // Called by Client when an updated player list is received from the host.
-    // Synchronizes local player list and updates hostPlayer reference.
-    fun updatePlayerListFromHost(updatedList: List<Player>) {
-        connectedPlayers.clear()
-        connectedPlayers.addAll(updatedList)
+    // Adds a batch of songs associated with a player to the host's songMap
+    fun addPlayerSongs(player: Player, songs: List<Song>) {
+        if (!isHost) return
 
-        // Find and assign hostPlayer directly from the synced player list
-        hostPlayer = connectedPlayers.find { it.isHost }
-
-        // Sync localPlayer's endpointID with the actual endpointID assigned by the host
-        val currentDisplayName = localPlayer?.displayName
-        if (currentDisplayName != null) {
-            val syncedLocalPlayer = connectedPlayers.find { !it.isHost && it.displayName == currentDisplayName }
-            if (syncedLocalPlayer != null) {
-                localPlayer = syncedLocalPlayer
+        for (song in songs) {
+            val playerList = songMap.getOrPut(song) { CopyOnWriteArrayList() }
+            if (playerList.none { it.endpointID == player.endpointID }) {
+                playerList.add(player)
             }
         }
-
-        notifyPlayersUpdated()
+        Log.d(TAG, "Host songMap updated. Total unique tracks in pool: ${songMap.size}")
     }
+
+    // Selects a random song from the songMap pool.
+    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
+    // resets the played songs pool and picks again.
+    fun selectRandomSong(): Song {
+        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
+        if (availableSongs.isEmpty()) {
+            playedSongs.clear()
+            availableSongs = songMap.keys.toList()
+        }
+        val selectedSong = availableSongs.random()
+        playedSongs.add(selectedSong)
+        return selectedSong
+    }
+
+    // =========================================================================
+    // 6. GAME FLOW & ROUND EXECUTION
+    // =========================================================================
 
     // Triggers starting the game.
     // If called by host, validates song pool, connects Spotify Remote, and broadcasts START_GAME.
@@ -232,27 +359,10 @@ object GameManager {
         }
     }
 
-    // Called when a round start payload is received (via client network callback or host local start).
-    // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
-    fun handleRoundStart(payload: RoundStartPayload) {
-        // Set backend round state
-        currentRoundPayload = payload
-        currentSong = payload.song
-
-        // Only update UI if the game has already started on this device.
-        // Guards against race conditions where ROUND_START arrives before the client opens GamePlayActivity.
-        if (gameStarted) {
-            listener?.onNewRound(payload)
-        }
-    }
-
-    // Called once after GamePlayActivity initializes to check if the round start payload was already received.
-    // Resolves edge cases where the round start message arrives slightly before the game start navigation completes.
-    fun checkIfRoundStarted() {
-        val payload = currentRoundPayload
-        if (payload != null && gameStarted) {
-            listener?.onNewRound(payload)
-        }
+    // Called when the game is started (either by host locally or via network message on client).
+    fun handleGameStarted() {
+        gameStarted = true
+        listener?.onGameStarted()
     }
 
     // Called by the Host device to select a song, begin audio playback,
@@ -279,34 +389,152 @@ object GameManager {
         val message = LobbyMessage.create(MessageType.ROUND_START, payload)
         lobbyManager.broadcastPayload(message)
 
-        // 5. Update local host game data and UI listener
+        // Update local host game data and UI listener
         handleRoundStart(payload)
     }
 
-    // Called when the game is started (either by host locally or via network message on client).
-    fun handleGameStarted() {
-        gameStarted = true
-        listener?.onGameStarted()
+    // Called when a round start payload is received (via client network callback or host local start).
+    // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
+    fun handleRoundStart(payload: RoundStartPayload) {
+        resetRoundState()
+
+        // Set backend round state
+        currentRoundPayload = payload
+        currentSong = payload.song
+
+        // Only update UI if the game has already started on this device.
+        // Guards against race conditions where ROUND_START arrives before the client opens GamePlayActivity.
+        if (gameStarted) {
+            listener?.onNewRound(payload)
+        }
     }
 
-    // Called when the host leaves or closes the lobby.
-    // Notifies UI and cleans up lobby state.
-    fun handleHostDisconnected() {
-        listener?.onHostDisconnected()
-        leaveLobby()
+    // Called once after GamePlayActivity initializes to check if the round start payload was already received.
+    // Resolves edge cases where the round start message arrives slightly before the game start navigation completes.
+    fun checkIfRoundStarted() {
+        val payload = currentRoundPayload
+        if (payload != null && gameStarted) {
+            listener?.onNewRound(payload)
+        }
     }
 
-    // Leaves the current lobby and resets state.
-    fun leaveLobby() {
-        SpotifyRemoteManager.pauseTrack() // Stop music playback
+    // =========================================================================
+    // 7. VOTING & ROUND MANAGEMENT
+    // =========================================================================
 
-        // Clear listener to prevent redundant disconnect callback when leaving voluntarily
-        listener = null
+    // Initiates a vote request from the local user (Host or Client) for a list of selected players.
+    fun requestVote(votedForPlayers: List<Player>) {
+        val me = localPlayer ?: return
+        val votedForEndpointIds = votedForPlayers.map { it.endpointID }
 
-        lobbyManager.stopAll()
-        resetState()
-        notifyPlayersUpdated()
+        if (isHost) {
+            // Host processes vote locally without network transmission
+            registerVote(me.endpointID, votedForEndpointIds)
+        } else {
+            // Client transmits SUBMIT_VOTE message to the host
+            val hostEndpoint = lobbyManager.hostEndpointId ?: return
+            val payload = VotePayload(voterEndpointId = me.endpointID, votedForEndpointIds = votedForEndpointIds)
+            val message = LobbyMessage.create(MessageType.SUBMIT_VOTE, payload)
+            lobbyManager.sendPayload(hostEndpoint, message)
+        }
     }
+
+    // Called on the Host device when a vote request is received (from client or local host).
+    // Validates voter, calculates guess score & speed bonus, stores vote, updates cumulative scores,
+    // sends acknowledgement to voter, and triggers endRound() if all players have voted.
+    @Synchronized
+    fun registerVote(voterEndpointId: String, votedForEndpointIds: List<String>) {
+        if (!isHost) return
+
+        val voter = connectedPlayers.find { it.endpointID == voterEndpointId }
+        if (voter == null) {
+            Log.w(TAG, "registerVote ignored: unknown voter endpoint ID '$voterEndpointId'")
+            return
+        }
+
+        // Ignore duplicate votes from the same player in the current round
+        if (currentRoundRegisteredVotes.containsKey(voter)) {
+            Log.w(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
+            return
+        }
+
+        // Voter sequence index before adding this vote (0 for 1st voter, 1 for 2nd voter, etc.)
+        val voterSequenceIndex = currentRoundRegisteredVotes.size
+
+        // Determine actual song owners
+        val actualOwners = songMap[currentSong] ?: emptyList()
+        val actualOwnerIds = actualOwners.map { it.endpointID }.toSet()
+
+        // Calculate guess points (+3 for correct guess, -1 for incorrect guess)
+        var guessPoints = 0
+        var correctCount = 0
+        for (votedId in votedForEndpointIds) {
+            if (actualOwnerIds.contains(votedId)) {
+                guessPoints += POINTS_CORRECT_GUESS
+                correctCount++
+            } else {
+                guessPoints += POINTS_INCORRECT_GUESS
+            }
+        }
+
+        // Speed bonus: based on connected players count and voter sequence (only if voter made at least 1 correct guess)
+        val speedBonus = if (correctCount > 0) maxOf(0, connectedPlayers.size - 1 - voterSequenceIndex) else 0
+        val totalRoundPoints = guessPoints + speedBonus
+
+        // Map voted endpoint IDs to Player objects
+        val votedForPlayers = connectedPlayers.filter { votedForEndpointIds.contains(it.endpointID) }
+
+        // Store vote record and update cumulative player score in connectedPlayers list
+        currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
+        val playerIndex = connectedPlayers.indexOfFirst { it.endpointID == voterEndpointId }
+        if (playerIndex != -1) {
+            val newScore = maxOf(0, connectedPlayers[playerIndex].score + totalRoundPoints)
+            val updatedPlayer = connectedPlayers[playerIndex].copy(score = newScore)
+            connectedPlayers[playerIndex] = updatedPlayer
+        }
+
+        Log.i(TAG, "Registered vote for '${voter.displayName}' (sequence #$voterSequenceIndex): +$guessPoints guess pts, +$speedBonus speed bonus = $totalRoundPoints total round pts")
+
+        // Construct acknowledgement payload
+        val ackPayload = VoteAckPayload(voterEndpointId = voterEndpointId, votedForEndpointIds = votedForEndpointIds)
+
+        // Send acknowledgement to voter
+        if (voter.isHost) {
+            handleAcknowledgeVote(ackPayload)
+        } else {
+            val ackMessage = LobbyMessage.create(MessageType.ACKNOWLEDGE_VOTE, ackPayload)
+            lobbyManager.sendPayload(voterEndpointId, ackMessage)
+        }
+
+        // Check if all connected players have voted
+        checkRoundCompletion()
+    }
+
+    // Helper to check if all connected players have voted, triggering end of round if complete
+    private fun checkRoundCompletion() {
+        if (gameStarted && connectedPlayers.isNotEmpty() && currentRoundRegisteredVotes.size >= connectedPlayers.size) {
+            endRound()
+        }
+    }
+
+    // Called on Host or Client when vote acknowledgement is confirmed.
+    // Maps acknowledged endpoint IDs to Player objects and notifies the UI listener.
+    fun handleAcknowledgeVote(ackPayload: VoteAckPayload) {
+        val votedForPlayers = connectedPlayers.filter { ackPayload.votedForEndpointIds.contains(it.endpointID) }
+        Log.i(TAG, "Vote acknowledged. Confirmed voted players: ${votedForPlayers.map { it.displayName }}")
+        listener?.onAcknowledgeVote(votedForPlayers)
+    }
+
+    // Triggers end of round handling on the host (Stub for Ticket 5).
+    fun endRound() {
+        Log.i(TAG, "endRound() triggered! Total registered votes this round: ${currentRoundRegisteredVotes.size}/${connectedPlayers.size}")
+        Log.i(TAG, "Round votes: $currentRoundRegisteredVotes")
+        Log.i(TAG, "Cumulative score standings: ${connectedPlayers.map { "${it.displayName}: ${it.score}" }}")
+    }
+
+    // =========================================================================
+    // 8. UI NOTIFICATIONS & CALLBACKS
+    // =========================================================================
 
     // Sends a status or info message to the UI listener.
     fun notifyStatusMessage(message: String) {
@@ -316,42 +544,5 @@ object GameManager {
     // Helper to notify the UI listener that the connected players list has been updated.
     private fun notifyPlayersUpdated() {
         listener?.onPlayersUpdated(connectedPlayers)
-    }
-
-    // Broadcasts the current connectedPlayers list to all connected clients (Host only).
-    private fun broadcastPlayerList() {
-        if (isHost) {
-            val message = LobbyMessage.create(MessageType.PLAYER_LIST_SYNC, connectedPlayers)
-            lobbyManager.broadcastPayload(message)
-        }
-    }
-
-    // Selects a random song from the songMap pool.
-    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
-    // resets the played songs pool and picks again.
-    fun selectRandomSong(): Song {
-        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
-        if (availableSongs.isEmpty()) {
-            playedSongs.clear()
-            availableSongs = songMap.keys.toList()
-        }
-        val selectedSong = availableSongs.random()
-        playedSongs.add(selectedSong)
-        return selectedSong
-    }
-
-    // Resets all GameManager internal state.
-    private fun resetState() {
-        connectedPlayers.clear()
-        songMap.clear()
-        sentSongIds.clear()
-        playedSongs.clear()
-        currentRoundPayload = null
-        nextRoundNumber = 0
-        currentSong = null
-        isHost = false
-        hostPlayer = null
-        localPlayer = null
-        gameStarted = false
     }
 }

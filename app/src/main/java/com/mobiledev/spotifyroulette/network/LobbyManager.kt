@@ -12,6 +12,8 @@ import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
+import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
+import com.mobiledev.spotifyroulette.network.model.VotePayload
 import com.mobiledev.spotifyroulette.spotify.CurrentUser
 import com.mobiledev.spotifyroulette.spotify.model.Song
 
@@ -85,6 +87,13 @@ class LobbyManager(context: Context) {
                                 } else {
                                     Log.w(TAG, "Host received batch of ${incomingSongs.size} songs from unknown endpoint: $endpointId")
                                 }
+                            }
+                        }
+                        MessageType.SUBMIT_VOTE -> {
+                            if (message.payloadJson != null) {
+                                val votePayload = gson.fromJson(message.payloadJson, VotePayload::class.java)
+                                Log.i(TAG, "Host received SUBMIT_VOTE from ${votePayload.voterEndpointId}")
+                                GameManager.registerVote(votePayload.voterEndpointId, votePayload.votedForEndpointIds)
                             }
                         }
                         else -> {}
@@ -174,6 +183,13 @@ class LobbyManager(context: Context) {
                             if (message.payloadJson != null) {
                                 val roundPayload = gson.fromJson(message.payloadJson, RoundStartPayload::class.java)
                                 GameManager.handleRoundStart(roundPayload)
+                            }
+                        }
+                        MessageType.ACKNOWLEDGE_VOTE -> {
+                            if (message.payloadJson != null) {
+                                val ackPayload = gson.fromJson(message.payloadJson, VoteAckPayload::class.java)
+                                Log.i(TAG, "Client received ACKNOWLEDGE_VOTE")
+                                GameManager.handleAcknowledgeVote(ackPayload)
                             }
                         }
                         else -> {}
