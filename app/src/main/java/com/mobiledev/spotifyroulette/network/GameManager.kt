@@ -46,8 +46,7 @@ object GameManager {
     private const val TAG = "GameManager"
     const val WINNING_SCORE = 50
     const val POINTS_CORRECT_GUESS = 3
-    const val POINTS_INCORRECT_GUESS = -2
-    const val MAX_SPEED_BONUS = 5
+    const val POINTS_INCORRECT_GUESS = -1
 
     lateinit var lobbyManager: LobbyManager
         private set
@@ -466,7 +465,7 @@ object GameManager {
         val actualOwners = songMap[currentSong] ?: emptyList()
         val actualOwnerIds = actualOwners.map { it.endpointID }.toSet()
 
-        // Calculate guess points (+3 for correct guess, -2 for incorrect guess)
+        // Calculate guess points (+3 for correct guess, -1 for incorrect guess)
         var guessPoints = 0
         var correctCount = 0
         for (votedId in votedForEndpointIds) {
@@ -478,8 +477,8 @@ object GameManager {
             }
         }
 
-        // Speed bonus: +5 for 1st, +4 for 2nd, +3 for 3rd... ONLY if voter made at least 1 correct guess
-        val speedBonus = if (correctCount > 0) maxOf(0, MAX_SPEED_BONUS - voterSequenceIndex) else 0
+        // Speed bonus: based on connected players count and voter sequence (only if voter made at least 1 correct guess)
+        val speedBonus = if (correctCount > 0) maxOf(0, connectedPlayers.size - 1 - voterSequenceIndex) else 0
         val totalRoundPoints = guessPoints + speedBonus
 
         // Map voted endpoint IDs to Player objects
@@ -489,7 +488,8 @@ object GameManager {
         currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
         val playerIndex = connectedPlayers.indexOfFirst { it.endpointID == voterEndpointId }
         if (playerIndex != -1) {
-            val updatedPlayer = connectedPlayers[playerIndex].copy(score = connectedPlayers[playerIndex].score + totalRoundPoints)
+            val newScore = maxOf(0, connectedPlayers[playerIndex].score + totalRoundPoints)
+            val updatedPlayer = connectedPlayers[playerIndex].copy(score = newScore)
             connectedPlayers[playerIndex] = updatedPlayer
         }
 
