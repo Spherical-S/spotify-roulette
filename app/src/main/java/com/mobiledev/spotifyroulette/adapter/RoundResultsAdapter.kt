@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.model.PlayerScore
 
@@ -15,7 +16,7 @@ class RoundResultsAdapter(
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val textBarScore: TextView = view.findViewById(R.id.textBarScore)
-        val viewBarPill: View = view.findViewById(R.id.viewBarPill)
+        val viewBarPill: MaterialCardView = view.findViewById(R.id.viewBarPill)
         val textBarPlayerName: TextView = view.findViewById(R.id.textBarPlayerName)
     }
 
@@ -32,6 +33,10 @@ class RoundResultsAdapter(
         // Set score number on top and player name at bottom
         holder.textBarScore.text = "${item.totalScore}"
         holder.textBarPlayerName.text = item.player.displayName
+
+        // Set matching player color for the vertical bar
+        val playerColor = PlayerColors.getColorForPlayer(item.player, position)
+        holder.viewBarPill.setCardBackgroundColor(playerColor)
 
         // Dynamically calculate vertical bar height based on points
         val maxScoreInRound = scores.maxOfOrNull { it.totalScore }?.coerceAtLeast(1) ?: 1

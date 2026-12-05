@@ -71,5 +71,6 @@
 
     <string name="host_disconnected">Host disconnected</string>
     <string name="vote_recorded_toast">Vote Recorded!</string>
-
+    <string name="voted_for_players">Voted for %1$s</string>
+    <string name="voted_for_nobody">Voted for nobody</string>
 </resources>

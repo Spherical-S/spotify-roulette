@@ -2,24 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="80dp"
+    android:layout_width="84dp"
     android:layout_height="match_parent"
     android:gravity="bottom|center_horizontal"
     android:orientation="vertical"
     android:paddingHorizontal="4dp"
-    android:paddingBottom="12dp">
+    android:paddingTop="6dp"
+    android:paddingBottom="4dp">
 
     <!-- Total Score Number on Top -->
     <TextView
         android:id="@+id/textBarScore"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="6dp"
         android:fontFamily="sans-serif"
         android:textColor="@color/white"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        tools:text="4" />
+        android:textSize="20sp"
+        android:textStyle="bold" />
 
     <!-- Rounded Vertical Pill Bar using MaterialCardView -->
     <com.google.android.material.card.MaterialCardView
@@ -27,22 +27,22 @@
         android:layout_width="38dp"
         android:layout_height="100dp"
         app:cardBackgroundColor="@color/spotify_green"
-        app:cardCornerRadius="20dp"
+        app:cardCornerRadius="19dp"
         app:cardElevation="0dp"
         app:strokeWidth="0dp" />
 
     <!-- Player Name underneath -->
     <TextView
         android:id="@+id/textBarPlayerName"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif"
+        android:gravity="center"
         android:maxLines="1"
         android:textColor="@color/white"
         android:textSize="13sp"
-        android:textStyle="bold"
-        tools:text="Anna" />
+        android:textStyle="bold" />
 
 </LinearLayout>

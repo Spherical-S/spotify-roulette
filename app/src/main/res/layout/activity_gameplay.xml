@@ -204,118 +204,141 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Container: Round Results State -->
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <!-- Container: Round Results State -->
+    <androidx.core.widget.NestedScrollView
         android:id="@+id/containerRoundResults"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="40dp"
-        android:paddingBottom="24dp"
+        android:fillViewport="true"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:id="@+id/resultsTitleText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif"
-            android:text="@string/round_results_title"
-            android:textColor="@color/white"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <!-- Correct Song Owner Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/correctOwnerCard"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            app:cardBackgroundColor="@color/spotify_card_background"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/resultsTitleText"
-            app:strokeWidth="0dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingTop="40dp"
+            android:paddingBottom="24dp">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/resultsTitleText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:fontFamily="sans-serif"
+                android:text="@string/round_results_title"
+                android:textColor="@color/white"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <!-- Correct Song Owner Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/correctOwnerCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="@color/spotify_card_background"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                    android:letterSpacing="0.08"
-                    android:text="@string/this_song_belonged_to"
-                    android:textColor="@color/spotify_green"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/textCorrectOwners"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:fontFamily="sans-serif"
-                    android:textColor="@color/white"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:text="Vika" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <!-- Horizontal Bar Chart RecyclerView -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/roundResultsRecycler"
-            android:layout_width="wrap_content"
-            android:layout_height="0dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="20dp"
-            android:orientation="horizontal"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            app:layout_constraintBottom_toTopOf="@id/btnNextRound"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/correctOwnerCard" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-        <!-- Next Round Action Button (Host Only) / Waiting Text (Client Only) -->
-        <Button
-            android:id="@+id/btnNextRound"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:backgroundTint="@color/spotify_green"
-            android:fontFamily="sans-serif"
-            android:text="@string/next_round"
-            android:textColor="@color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:letterSpacing="0.08"
+                        android:text="@string/this_song_belonged_to"
+                        android:textColor="@color/spotify_green"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/textWaitingForHostNextRound"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:fontFamily="sans-serif"
-            android:text="@string/waiting_for_host_next_round"
-            android:textColor="@color/spotify_text_secondary"
-            android:textSize="15sp"
-            android:visibility="gone"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+                    <TextView
+                        android:id="@+id/textCorrectOwners"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif"
+                        android:textColor="@color/white"
+                        android:textSize="20sp"
+                        android:textStyle="bold"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            <!-- Round Votes Breakdown List (Who voted for who + +/- points) -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/roundVotesRecycler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:nestedScrollingEnabled="false"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <!-- Spacer: Pushes Total Standings and Next Round button down to the bottom -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Total Standings Header -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="sans-serif"
+                android:letterSpacing="0.08"
+                android:text="TOTAL STANDINGS"
+                android:textColor="@color/spotify_text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <!-- Horizontal Bar Chart RecyclerView -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/roundResultsRecycler"
+                android:layout_width="wrap_content"
+                android:layout_height="220dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="16dp"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <!-- Next Round Action Button (Host Only) / Waiting Text (Client Only) -->
+            <Button
+                android:id="@+id/btnNextRound"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:backgroundTint="@color/spotify_green"
+                android:fontFamily="sans-serif"
+                android:text="@string/next_round"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/textWaitingForHostNextRound"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:fontFamily="sans-serif"
+                android:text="@string/waiting_for_host_next_round"
+                android:textColor="@color/spotify_text_secondary"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <!-- Container: Game Over State -->
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -384,8 +407,7 @@
                     android:fontFamily="sans-serif"
                     android:textColor="@color/white"
                     android:textSize="24sp"
-                    android:textStyle="bold"
-                    tools:text="Anna" />
+                    android:textStyle="bold"/>
 
                 <TextView
                     android:id="@+id/textWinnerScore"
@@ -394,8 +416,7 @@
                     android:layout_marginTop="4dp"
                     android:fontFamily="sans-serif"
                     android:textColor="@color/spotify_text_secondary"
-                    android:textSize="16sp"
-                    tools:text="52 Points" />
+                    android:textSize="16sp"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
