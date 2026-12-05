@@ -325,16 +325,30 @@ object GameManager {
         Log.d(TAG, "Host songMap updated. Total unique tracks in pool: ${songMap.size}")
     }
 
-    // Selects a random song from the songMap pool.
-    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
-    // resets the played songs pool and picks again.
+    // Selects a random song, randomizing equally between shared songs (> 1 owner)
+    // and solo songs (1 owner) among available unplayed tracks.
     fun selectRandomSong(): Song {
-        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
-        if (availableSongs.isEmpty()) {
+        // If all songs have been played, reset the played songs pool
+        var unplayed = songMap.keys.filter { !playedSongs.contains(it) }
+        if (unplayed.isEmpty()) {
             playedSongs.clear()
-            availableSongs = songMap.keys.toList()
+            unplayed = songMap.keys.toList()
         }
-        val selectedSong = availableSongs.random()
+
+        // Separate unplayed songs into shared (> 1 owner) and solo (1 owner)
+        val sharedSongs = unplayed.filter { (songMap[it]?.size ?: 0) > 1 }
+        val soloSongs = unplayed.filter { (songMap[it]?.size ?: 0) == 1 }
+
+        // Randomly choose between shared and solo categories if both have songs available
+        val chosenPool = when {
+            sharedSongs.isNotEmpty() && soloSongs.isNotEmpty() -> {
+                listOf(sharedSongs, soloSongs).random()
+            }
+            sharedSongs.isNotEmpty() -> sharedSongs
+            else -> soloSongs
+        }
+
+        val selectedSong = chosenPool.random()
         playedSongs.add(selectedSong)
         return selectedSong
     }
