@@ -35,7 +35,6 @@
     <string name="step_4_title">4. Score &amp; Win!</string>
     <string name="step_4_desc">Earn points for every correct guess. The friend with the highest score at the end wins!</string>
 
-
     <!-- Gameplay Strings -->
     <string name="round_number">Round %1$d</string>
     <string name="round_title_placeholder">Round 1</string>
@@ -46,4 +45,31 @@
     <string name="submit_vote">Vote</string>
     <string name="submitting_vote">Submitting...</string>
     <string name="vote_recorded">Vote Recorded ✓</string>
+
+    <!-- Round Results & Game Over Strings -->
+    <string name="round_results_title">Round Results</string>
+    <string name="this_song_belonged_to">THIS SONG BELONGED TO:</string>
+    <string name="nobody">Nobody</string>
+    <string name="next_round">Next Round</string>
+    <string name="waiting_for_host_next_round">Waiting for host to start next round...</string>
+
+    <string name="game_over_title">Game Over!</string>
+    <string name="winner_badge">🏆 WINNER</string>
+    <string name="winner_points">%1$d Points</string>
+    <string name="play_again">Play Again</string>
+    <string name="leave_game">Leave Game</string>
+
+    <string name="score_delta_plus">+%1$d pts</string>
+    <string name="score_delta_minus">%1$d pts</string>
+    <string name="total_pts">%1$d total pts</string>
+
+    <string name="rank_1st">1st 🥇</string>
+    <string name="rank_2nd">2nd 🥈</string>
+    <string name="rank_3rd">3rd 🥉</string>
+    <string name="rank_nth">%1$dth</string>
+    <string name="final_pts">%1$d pts</string>
+
+    <string name="host_disconnected">Host disconnected</string>
+    <string name="vote_recorded_toast">Vote Recorded!</string>
+
 </resources>

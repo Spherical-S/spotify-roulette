@@ -8,9 +8,11 @@ import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.*
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.mobiledev.spotifyroulette.network.model.GameOverPayload
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundResultsPayload
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
 import com.mobiledev.spotifyroulette.network.model.VotePayload
@@ -192,6 +194,20 @@ class LobbyManager(context: Context) {
                                 GameManager.handleAcknowledgeVote(ackPayload)
                             }
                         }
+
+                        MessageType.ROUND_RESULTS -> {
+                            if (message.payloadJson != null) {
+                                val roundResultsPayload = gson.fromJson(message.payloadJson, RoundResultsPayload::class.java)
+                                GameManager.handleEndRound(roundResultsPayload)
+                            }
+                        }
+                        MessageType.GAME_OVER -> {
+                            if (message.payloadJson != null) {
+                                val gameOverPayload = gson.fromJson(message.payloadJson, GameOverPayload::class.java)
+                                GameManager.handleGameOver(gameOverPayload)
+                            }
+                        }
+
                         else -> {}
                     }
                 } catch (e: Exception) {
