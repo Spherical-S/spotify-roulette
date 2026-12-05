@@ -106,8 +106,8 @@ object GameManager {
 
     // --- Voting & Points State ---
 
-    // Key: Player Endpoint ID (String), Value: VotingData (list of players this voter guessed, points earned in the current round)
-    val currentRoundRegisteredVotes: ConcurrentHashMap<String, VotingData> = ConcurrentHashMap()
+    // Key: Player, Value: VotingData (list of players this voter guessed, points earned in the current round)
+    val currentRoundRegisteredVotes: ConcurrentHashMap<Player, VotingData> = ConcurrentHashMap()
 
     // --- UI Listener ---
 
@@ -219,7 +219,7 @@ object GameManager {
     // Removes the player and their song associations, cleans up round votes, and broadcasts the updated list to remaining clients.
     fun removePlayerByEndpointId(endpointId: String) {
         connectedPlayers.removeAll { it.endpointID == endpointId }
-        currentRoundRegisteredVotes.remove(endpointId)
+        currentRoundRegisteredVotes.keys.removeAll { it.endpointID == endpointId }
 
         // Remove player's song associations from host songMap
         val iterator = songMap.entries.iterator()
@@ -462,7 +462,7 @@ object GameManager {
         }
 
         // Ignore duplicate votes from the same player in the current round
-        if (currentRoundRegisteredVotes.containsKey(voterEndpointId)) {
+        if (currentRoundRegisteredVotes.keys.any { it.endpointID == voterEndpointId }) {
             Log.w(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
             return
         }
@@ -493,8 +493,8 @@ object GameManager {
         // Map voted endpoint IDs to Player objects
         val votedForPlayers = connectedPlayers.filter { votedForEndpointIds.contains(it.endpointID) }
 
-        // Store vote record using voterEndpointId as key and update cumulative player score in connectedPlayers list
-        currentRoundRegisteredVotes[voterEndpointId] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
+        // Store vote record using voter (Player) as key
+        currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
         val playerIndex = connectedPlayers.indexOfFirst { it.endpointID == voterEndpointId }
         if (playerIndex != -1) {
             val newScore = maxOf(0, connectedPlayers[playerIndex].score + totalRoundPoints)
@@ -544,7 +544,7 @@ object GameManager {
         Log.i(TAG, "endRound() triggered for round $nextRoundNumber. Correct owners: ${correctOwners.map { it.displayName }}")
 
         val playerScores = connectedPlayers.map { player ->
-            val votingData = currentRoundRegisteredVotes[player.endpointID]
+            val votingData = currentRoundRegisteredVotes.entries.find { it.key.endpointID == player.endpointID }?.value
             PlayerScore(
                 player = player,
                 votedFor = votingData?.votedFor ?: emptyList(),
