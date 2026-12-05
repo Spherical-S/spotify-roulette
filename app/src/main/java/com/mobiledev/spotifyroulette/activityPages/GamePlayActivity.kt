@@ -17,6 +17,7 @@ import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.adapter.GameOverAdapter
 import com.mobiledev.spotifyroulette.adapter.PlayerVotingAdapter
 import com.mobiledev.spotifyroulette.adapter.RoundResultsAdapter
+import com.mobiledev.spotifyroulette.adapter.RoundVotesAdapter
 import com.mobiledev.spotifyroulette.network.GameManager
 import com.mobiledev.spotifyroulette.network.GameManagerListener
 import com.mobiledev.spotifyroulette.network.model.GameOverPayload
@@ -50,6 +51,8 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
     private lateinit var gameOverAdapter: GameOverAdapter
     private lateinit var btnPlayAgain: Button
     private lateinit var btnGameOverLeave: Button
+    private lateinit var roundVotesRecycler: RecyclerView
+    private lateinit var roundVotesAdapter: RoundVotesAdapter
 
     private val ackTimeoutHandler = Handler(Looper.getMainLooper())
     private var ackTimeoutRunnable: Runnable? = null
@@ -66,6 +69,9 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerVoting = findViewById(R.id.containerVoting)
         containerRoundResults = findViewById(R.id.containerRoundResults)
         containerGameOver = findViewById(R.id.containerGameOver)
+        roundVotesRecycler = findViewById(R.id.roundVotesRecycler)
+        roundVotesAdapter = RoundVotesAdapter()
+        roundVotesRecycler.adapter = roundVotesAdapter
 
         // Set enabled false by default since no players are selected yet
         btnSubmitVote = findViewById(R.id.btnSubmitVote)
@@ -227,6 +233,8 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
                 getString(R.string.nobody)
             }
             textCorrectOwners.text = ownersString
+
+            roundVotesAdapter.updateScores(payload.playerScores, payload.correctOwners)
             roundResultsAdapter.updateScores(payload.playerScores)
 
             if (GameManager.isHost) {

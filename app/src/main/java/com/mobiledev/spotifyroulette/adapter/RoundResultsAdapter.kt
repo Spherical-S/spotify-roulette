@@ -40,7 +40,7 @@ class RoundResultsAdapter(
 
         // Dynamically calculate vertical bar height based on points
         val maxScoreInRound = scores.maxOfOrNull { it.totalScore }?.coerceAtLeast(1) ?: 1
-        val maxBarHeightDp = 180 // Height for top scorer
+        val maxBarHeightDp = 110 // Height for top scorer
         val minBarHeightDp = 24  // Small pill height for 0 points
 
         val currentScore = maxOf(0, item.totalScore)
