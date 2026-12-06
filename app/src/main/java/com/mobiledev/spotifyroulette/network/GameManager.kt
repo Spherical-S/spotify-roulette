@@ -55,7 +55,7 @@ object GameManager {
     // =========================================================================
 
     private const val TAG = "GameManager"
-    const val WINNING_SCORE = 5
+    const val WINNING_SCORE = 50
     const val POINTS_CORRECT_GUESS = 3
     const val POINTS_INCORRECT_GUESS = -1
     const val ROUND_TIMER_DURATION_MS = 30_000L
