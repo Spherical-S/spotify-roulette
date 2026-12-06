@@ -4,8 +4,11 @@ import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import coil.transform.CircleCropTransformation
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.model.Player
 
@@ -15,6 +18,7 @@ class GameOverAdapter(
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val textRank: TextView = view.findViewById(R.id.textRank)
+        val imgGameOverProfilePic: ImageView = view.findViewById(R.id.imgGameOverProfilePic)
         val textPlayerName: TextView = view.findViewById(R.id.textPlayerName)
         val textFinalScore: TextView = view.findViewById(R.id.textFinalScore)
     }
@@ -36,6 +40,13 @@ class GameOverAdapter(
             else -> context.getString(R.string.rank_nth, position + 1)
         }
         holder.textRank.text = rankText
+        holder.imgGameOverProfilePic.load(player.profilePicUrl) {
+            crossfade(true)
+            placeholder(R.drawable.ic_default_profile)
+            error(R.drawable.ic_default_profile)
+            fallback(R.drawable.ic_default_profile)
+            transformations(CircleCropTransformation())
+        }
         holder.textPlayerName.text = player.displayName
         holder.textFinalScore.text = context.getString(R.string.final_pts, player.score)
     }

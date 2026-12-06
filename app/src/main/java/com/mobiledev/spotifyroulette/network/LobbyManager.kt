@@ -147,7 +147,7 @@ class LobbyManager(context: Context) {
                 stopDiscovery()
 
                 // Send local player details to the host as a PLAYER_JOIN message
-                val localPlayer = GameManager.localPlayer ?: Player("CLIENT_LOCAL", CurrentUser.displayName ?: "Player", false)
+                val localPlayer = GameManager.localPlayer ?: Player("CLIENT_LOCAL", CurrentUser.displayName ?: "Player", CurrentUser.profilePicUrl, false)
                 val joinMessage = LobbyMessage.create(MessageType.PLAYER_JOIN, localPlayer)
                 sendPayload(endpointId, joinMessage)
 

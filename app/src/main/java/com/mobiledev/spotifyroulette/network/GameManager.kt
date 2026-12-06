@@ -1,6 +1,8 @@
 package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.mobiledev.spotifyroulette.network.model.GameOverPayload
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
@@ -56,6 +58,7 @@ object GameManager {
     const val WINNING_SCORE = 5
     const val POINTS_CORRECT_GUESS = 3
     const val POINTS_INCORRECT_GUESS = -1
+    const val ROUND_TIMER_DURATION_MS = 30_000L
 
     lateinit var lobbyManager: LobbyManager
         private set
@@ -104,6 +107,12 @@ object GameManager {
     // Current rounds payload
     var currentRoundPayload: RoundStartPayload? = null
 
+    // Round timer handler
+    private val roundTimerHandler = Handler(Looper.getMainLooper())
+
+    // Round timer runnable
+    private var roundTimerRunnable: Runnable? = null
+
     // --- Voting & Points State ---
 
     // Key: Player, Value: VotingData (list of players this voter guessed, points earned in the current round)
@@ -138,8 +147,15 @@ object GameManager {
         notifyPlayersUpdated()
     }
 
+    // Cancels any running 30-second round timer callback
+    private fun cancelRoundTimer() {
+        roundTimerRunnable?.let { roundTimerHandler.removeCallbacks(it) }
+        roundTimerRunnable = null
+    }
+
     // Resets round-specific voting data when a new round begins
     fun resetRoundState() {
+        cancelRoundTimer()
         currentRoundRegisteredVotes.clear()
     }
 
@@ -177,7 +193,12 @@ object GameManager {
         resetState()
         isHost = true
 
-        val player = Player(endpointID = "HOST_LOCAL", displayName = localDisplayName, isHost = true)
+        val player = Player(
+            endpointID = "HOST_LOCAL",
+            displayName = localDisplayName,
+            profilePicUrl = CurrentUser.profilePicUrl,
+            isHost = true
+        )
         localPlayer = player
         hostPlayer = player
         connectedPlayers.add(player)
@@ -196,7 +217,12 @@ object GameManager {
         isHost = false
         hostPlayer = null
 
-        val player = Player(endpointID = "CLIENT_LOCAL", displayName = localDisplayName, isHost = false)
+        val player = Player(
+            endpointID = "CLIENT_LOCAL",
+            displayName = localDisplayName,
+            profilePicUrl = CurrentUser.profilePicUrl,
+            isHost = false
+        )
         localPlayer = player
         connectedPlayers.add(player)
 
@@ -429,6 +455,20 @@ object GameManager {
         currentRoundPayload = payload
         currentSong = payload.song
 
+        // Start 30-second host timer for the round
+        if (isHost) {
+            cancelRoundTimer()
+            val roundNumber = payload.roundNumber
+            roundTimerRunnable = Runnable {
+                if (isHost && gameStarted && currentRoundPayload?.roundNumber == roundNumber) {
+                    Log.i(TAG, "Round timer (30s) expired for round $roundNumber. Forcing endRound().")
+                    endRound()
+                }
+            }
+            roundTimerHandler.postDelayed(roundTimerRunnable!!, ROUND_TIMER_DURATION_MS)
+            Log.i(TAG, "Started 30-second round timer for round $roundNumber")
+        }
+
         // Only update UI if the game has already started on this device.
         // Guards against race conditions where ROUND_START arrives before the client opens GamePlayActivity.
         if (gameStarted) {
@@ -555,6 +595,8 @@ object GameManager {
     // Triggers end of round handling on the host.
     fun endRound() {
         if (!isHost) return
+
+        cancelRoundTimer()
 
         val song = currentSong ?: return
         val correctOwners = songMap[song] ?: emptyList()
