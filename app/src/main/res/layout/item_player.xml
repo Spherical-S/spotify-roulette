@@ -16,12 +16,11 @@
         android:padding="16dp"
         android:gravity="center_vertical">
         
-        
         <TextView
             android:id="@+id/playerName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            tools:ignore="Suspicious0dp" 
+            tools:ignore="Suspicious0dp"
             android:layout_weight="1"
             tools:text="Player Name"
             android:textColor="#FFFFFF"

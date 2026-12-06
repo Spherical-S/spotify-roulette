@@ -13,7 +13,6 @@ enum class MessageType {
     ACKNOWLEDGE_VOTE,   // Sent by host to client acknowledging receipt of their vote
     ROUND_RESULTS,      // Sent by host to broadcast round results and scores
     GAME_OVER,          // Sent by host when a player reaches the point threshold
-    RESTART_GAME        // Sent by host to reset game state and play again (resets scores and round to 1)
 }
 
 // Wrapper class for all network payload data exchanged via Nearby Connections.

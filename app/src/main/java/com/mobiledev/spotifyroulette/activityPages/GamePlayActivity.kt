@@ -12,13 +12,18 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import com.mobiledev.spotifyroulette.R
+import com.mobiledev.spotifyroulette.adapter.GameOverAdapter
+import com.mobiledev.spotifyroulette.adapter.PlayerVotingAdapter
+import com.mobiledev.spotifyroulette.adapter.RoundResultsAdapter
+import com.mobiledev.spotifyroulette.adapter.RoundVotesAdapter
 import com.mobiledev.spotifyroulette.network.GameManager
 import com.mobiledev.spotifyroulette.network.GameManagerListener
+import com.mobiledev.spotifyroulette.network.model.GameOverPayload
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.RoundResultsPayload
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
-import coil.load
-import com.mobiledev.spotifyroulette.adapter.PlayerVotingAdapter
 
 class GamePlayActivity : AppCompatActivity(), GameManagerListener {
 
@@ -26,9 +31,28 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
     private lateinit var containerVoting: View
     private lateinit var containerRoundResults: View
     private lateinit var containerGameOver: View
+
+    // Voting UI
     private lateinit var votingAdapter: PlayerVotingAdapter
     private lateinit var playerVotingRecycler: RecyclerView
     private lateinit var btnSubmitVote: Button
+
+    // Round Results UI
+    private lateinit var textCorrectOwners: TextView
+    private lateinit var roundResultsRecycler: RecyclerView
+    private lateinit var roundResultsAdapter: RoundResultsAdapter
+    private lateinit var btnNextRound: Button
+    private lateinit var textWaitingForHostNextRound: TextView
+
+    // Game Over UI
+    private lateinit var textWinnerName: TextView
+    private lateinit var textWinnerScore: TextView
+    private lateinit var gameOverRecycler: RecyclerView
+    private lateinit var gameOverAdapter: GameOverAdapter
+    private lateinit var btnPlayAgain: Button
+    private lateinit var btnGameOverLeave: Button
+    private lateinit var roundVotesRecycler: RecyclerView
+    private lateinit var roundVotesAdapter: RoundVotesAdapter
 
     private val ackTimeoutHandler = Handler(Looper.getMainLooper())
     private var ackTimeoutRunnable: Runnable? = null
@@ -45,6 +69,9 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerVoting = findViewById(R.id.containerVoting)
         containerRoundResults = findViewById(R.id.containerRoundResults)
         containerGameOver = findViewById(R.id.containerGameOver)
+        roundVotesRecycler = findViewById(R.id.roundVotesRecycler)
+        roundVotesAdapter = RoundVotesAdapter()
+        roundVotesRecycler.adapter = roundVotesAdapter
 
         // Set enabled false by default since no players are selected yet
         btnSubmitVote = findViewById(R.id.btnSubmitVote)
@@ -72,6 +99,38 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
             submitVoteWithTimeout(selected)
         }
 
+        // Setup Round Results UI
+        textCorrectOwners = findViewById(R.id.textCorrectOwners)
+        roundResultsRecycler = findViewById(R.id.roundResultsRecycler)
+        roundResultsAdapter = RoundResultsAdapter()
+        roundResultsRecycler.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this, androidx.recyclerview.widget.LinearLayoutManager.HORIZONTAL, false) // <-- HORIZONTAL
+        roundResultsRecycler.adapter = roundResultsAdapter
+
+        btnNextRound = findViewById(R.id.btnNextRound)
+        textWaitingForHostNextRound = findViewById(R.id.textWaitingForHostNextRound)
+        btnNextRound.setOnClickListener {
+            GameManager.nextRoundOrEnd()
+        }
+
+        // Setup Game Over UI
+        textWinnerName = findViewById(R.id.textWinnerName)
+        textWinnerScore = findViewById(R.id.textWinnerScore)
+        gameOverRecycler = findViewById(R.id.gameOverRecycler)
+        gameOverAdapter = GameOverAdapter()
+        gameOverRecycler.adapter = gameOverAdapter
+
+        btnPlayAgain = findViewById(R.id.btnPlayAgain)
+        btnGameOverLeave = findViewById(R.id.btnGameOverLeave)
+
+        btnPlayAgain.setOnClickListener {
+            GameManager.playAgain()
+        }
+
+        btnGameOverLeave.setOnClickListener {
+            GameManager.leaveLobby()
+            finish()
+        }
+
         // Intercept back gesture / back button to cleanly leave the game lobby and pause audio
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -80,7 +139,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
             }
         })
 
-        // Leave game button listener
+        // Leave game button listener in voting state
         findViewById<Button>(R.id.btnLeaveGame)?.setOnClickListener {
             GameManager.leaveLobby()
             finish()
@@ -124,7 +183,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
 
     override fun onHostDisconnected() {
         runOnUiThread {
-            Toast.makeText(this, "Host disconnected", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.host_disconnected), Toast.LENGTH_SHORT).show()
             finish()
         }
     }
@@ -138,7 +197,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
             btnSubmitVote.text = getString(R.string.vote_recorded)
             votingAdapter.setVotingEnabled(false)
 
-            Toast.makeText(this, "Vote Recorded!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.vote_recorded_toast), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -162,6 +221,52 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         }
     }
 
+    // Listener callback fired when a round ends with round results payload
+    override fun onRoundEnd(payload: RoundResultsPayload) {
+        runOnUiThread {
+            cancelAckTimeout()
+            showRoundResultsState()
+
+            val ownersString = if (payload.correctOwners.isNotEmpty()) {
+                payload.correctOwners.joinToString(", ") { it.displayName }
+            } else {
+                getString(R.string.nobody)
+            }
+            textCorrectOwners.text = ownersString
+
+            roundVotesAdapter.updateScores(payload.playerScores, payload.correctOwners)
+            roundResultsAdapter.updateScores(payload.playerScores)
+
+            if (GameManager.isHost) {
+                btnNextRound.visibility = View.VISIBLE
+                btnNextRound.isEnabled = true
+                textWaitingForHostNextRound.visibility = View.GONE
+            } else {
+                btnNextRound.visibility = View.GONE
+                textWaitingForHostNextRound.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    // Listener callback fired when game ends with game over payload
+    override fun onGameOver(payload: GameOverPayload) {
+        runOnUiThread {
+            cancelAckTimeout()
+            showGameOverState()
+
+            textWinnerName.text = payload.winner.displayName
+            textWinnerScore.text = getString(R.string.winner_points, payload.winner.score)
+            gameOverAdapter.updateStandings(payload.finalStandings)
+
+            if (GameManager.isHost) {
+                btnPlayAgain.visibility = View.VISIBLE
+                btnPlayAgain.isEnabled = true
+            } else {
+                btnPlayAgain.visibility = View.GONE
+            }
+        }
+    }
+
     override fun onGameStarted() {
         // Already in GamePlayActivity
     }
@@ -174,7 +279,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerGameOver.visibility = View.GONE
     }
 
-    // Stub for showing the voting screen container in subsequent tickets
+    // Displays the voting screen container and hides all other game state containers
     fun showVotingState() {
         containerLoading.visibility = View.GONE
         containerVoting.visibility = View.VISIBLE
@@ -182,7 +287,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerGameOver.visibility = View.GONE
     }
 
-    // Stub for showing the round results container in subsequent tickets
+    // Displays the round results container and hides all other game state containers
     fun showRoundResultsState() {
         containerLoading.visibility = View.GONE
         containerVoting.visibility = View.GONE
@@ -190,7 +295,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
         containerGameOver.visibility = View.GONE
     }
 
-    // Stub for showing the game over container in subsequent tickets
+    // Displays the game over container and hides all other game state containers
     fun showGameOverState() {
         containerLoading.visibility = View.GONE
         containerVoting.visibility = View.GONE

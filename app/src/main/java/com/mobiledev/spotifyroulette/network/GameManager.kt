@@ -2,9 +2,12 @@ package com.mobiledev.spotifyroulette.network
 
 import android.content.Context
 import android.util.Log
+import com.mobiledev.spotifyroulette.network.model.GameOverPayload
 import com.mobiledev.spotifyroulette.network.model.LobbyMessage
 import com.mobiledev.spotifyroulette.network.model.MessageType
 import com.mobiledev.spotifyroulette.network.model.Player
+import com.mobiledev.spotifyroulette.network.model.PlayerScore
+import com.mobiledev.spotifyroulette.network.model.RoundResultsPayload
 import com.mobiledev.spotifyroulette.network.model.RoundStartPayload
 import com.mobiledev.spotifyroulette.network.model.VoteAckPayload
 import com.mobiledev.spotifyroulette.network.model.VotePayload
@@ -34,6 +37,12 @@ interface GameManagerListener {
 
     // Called when a vote is acknowledged by host, confirming the list of players voted for
     fun onAcknowledgeVote(votedForPlayers: List<Player>) {}
+
+    // Called when a round ends, providing round results payload
+    fun onRoundEnd(payload: RoundResultsPayload) {}
+
+    // Called when the game ends, providing game over payload
+    fun onGameOver(payload: GameOverPayload) {}
 }
 
 // Centralized singleton manager controlling the overall state of the game
@@ -316,16 +325,30 @@ object GameManager {
         Log.d(TAG, "Host songMap updated. Total unique tracks in pool: ${songMap.size}")
     }
 
-    // Selects a random song from the songMap pool.
-    // Avoids playing duplicates by tracking played songs. If all songs in the pool have been played,
-    // resets the played songs pool and picks again.
+    // Selects a random song, randomizing equally between shared songs (> 1 owner)
+    // and solo songs (1 owner) among available unplayed tracks.
     fun selectRandomSong(): Song {
-        var availableSongs = songMap.keys.filter { !playedSongs.contains(it) }
-        if (availableSongs.isEmpty()) {
+        // If all songs have been played, reset the played songs pool
+        var unplayed = songMap.keys.filter { !playedSongs.contains(it) }
+        if (unplayed.isEmpty()) {
             playedSongs.clear()
-            availableSongs = songMap.keys.toList()
+            unplayed = songMap.keys.toList()
         }
-        val selectedSong = availableSongs.random()
+
+        // Separate unplayed songs into shared (> 1 owner) and solo (1 owner)
+        val sharedSongs = unplayed.filter { (songMap[it]?.size ?: 0) > 1 }
+        val soloSongs = unplayed.filter { (songMap[it]?.size ?: 0) == 1 }
+
+        // Randomly choose between shared and solo categories if both have songs available
+        val chosenPool = when {
+            sharedSongs.isNotEmpty() && soloSongs.isNotEmpty() -> {
+                listOf(sharedSongs, soloSongs).random()
+            }
+            sharedSongs.isNotEmpty() -> sharedSongs
+            else -> soloSongs
+        }
+
+        val selectedSong = chosenPool.random()
         playedSongs.add(selectedSong)
         return selectedSong
     }
@@ -453,7 +476,7 @@ object GameManager {
         }
 
         // Ignore duplicate votes from the same player in the current round
-        if (currentRoundRegisteredVotes.containsKey(voter)) {
+        if (currentRoundRegisteredVotes.keys.any { it.endpointID == voterEndpointId }) {
             Log.w(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
             return
         }
@@ -484,7 +507,7 @@ object GameManager {
         // Map voted endpoint IDs to Player objects
         val votedForPlayers = connectedPlayers.filter { votedForEndpointIds.contains(it.endpointID) }
 
-        // Store vote record and update cumulative player score in connectedPlayers list
+        // Store vote record using voter (Player) as key
         currentRoundRegisteredVotes[voter] = VotingData(votedFor = votedForPlayers, pointsEarned = totalRoundPoints)
         val playerIndex = connectedPlayers.indexOfFirst { it.endpointID == voterEndpointId }
         if (playerIndex != -1) {
@@ -525,11 +548,90 @@ object GameManager {
         listener?.onAcknowledgeVote(votedForPlayers)
     }
 
-    // Triggers end of round handling on the host (Stub for Ticket 5).
+    // Triggers end of round handling on the host.
     fun endRound() {
-        Log.i(TAG, "endRound() triggered! Total registered votes this round: ${currentRoundRegisteredVotes.size}/${connectedPlayers.size}")
-        Log.i(TAG, "Round votes: $currentRoundRegisteredVotes")
-        Log.i(TAG, "Cumulative score standings: ${connectedPlayers.map { "${it.displayName}: ${it.score}" }}")
+        if (!isHost) return
+
+        val song = currentSong ?: return
+        val correctOwners = songMap[song] ?: emptyList()
+
+        Log.i(TAG, "endRound() triggered for round $nextRoundNumber. Correct owners: ${correctOwners.map { it.displayName }}")
+
+        val playerScores = connectedPlayers.map { player ->
+            val votingData = currentRoundRegisteredVotes.entries.find { it.key.endpointID == player.endpointID }?.value
+            PlayerScore(
+                player = player,
+                votedFor = votingData?.votedFor ?: emptyList(),
+                scoreDelta = votingData?.pointsEarned ?: 0,
+                totalScore = player.score
+            )
+        }
+
+        val payload = RoundResultsPayload(
+            roundNumber = nextRoundNumber,
+            song = song,
+            correctOwners = correctOwners,
+            playerScores = playerScores
+        )
+
+        val message = LobbyMessage.create(MessageType.ROUND_RESULTS, payload)
+        lobbyManager.broadcastPayload(message)
+
+        handleEndRound(payload)
+    }
+
+    // Called when a round results payload is received (via client network callback or host local end).
+    fun handleEndRound(payload: RoundResultsPayload) {
+        Log.i(TAG, "handleEndRound() received for round ${payload.roundNumber}")
+        listener?.onRoundEnd(payload)
+    }
+
+    // Called after round results display to either advance to the next round or end the game.
+    fun nextRoundOrEnd() {
+        if (!isHost) return
+
+        val sortedPlayers = connectedPlayers.sortedByDescending { it.score }
+        val topPlayer = sortedPlayers.firstOrNull()
+        val secondPlayer = sortedPlayers.getOrNull(1)
+
+        val isGameOver = topPlayer != null &&
+                topPlayer.score >= WINNING_SCORE &&
+                (secondPlayer == null || topPlayer.score > secondPlayer.score)
+
+        Log.i(TAG, "nextRoundOrEnd() checked. isGameOver = $isGameOver. Top player: ${topPlayer?.displayName} (${topPlayer?.score} pts)")
+
+        if (isGameOver) {
+            val payload = GameOverPayload(
+                winner = topPlayer,
+                finalStandings = sortedPlayers
+            )
+            val message = LobbyMessage.create(MessageType.GAME_OVER, payload)
+            lobbyManager.broadcastPayload(message)
+            handleGameOver(payload)
+        } else {
+            startNewRound()
+        }
+    }
+
+    // Called when a game over payload is received (via client network callback or host local finish).
+    fun handleGameOver(payload: GameOverPayload) {
+        Log.i(TAG, "handleGameOver() received! Winner: ${payload.winner.displayName}")
+        listener?.onGameOver(payload)
+    }
+
+    // Called by the host to restart the game with the same connected players.
+    fun playAgain() {
+        if (!isHost) return
+
+        Log.i(TAG, "playAgain() requested by host.")
+
+        if (connectedPlayers.size < 2) {
+            notifyStatusMessage("Cannot play again: Not enough players")
+            return
+        }
+
+        resetGameState()
+        startNewRound()
     }
 
     // =========================================================================

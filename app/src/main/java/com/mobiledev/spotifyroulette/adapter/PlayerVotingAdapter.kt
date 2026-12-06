@@ -11,7 +11,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.model.Player
-import androidx.core.graphics.toColorInt
 
 class PlayerVotingAdapter(
     private var players: List<Player> = emptyList(),
@@ -20,15 +19,6 @@ class PlayerVotingAdapter(
 
     private val selectedPlayerIds = mutableSetOf<String>()
     private var isVotingEnabled: Boolean = true
-
-    // Predefined palette of player colors
-    private val playerColors = listOf(
-        "#1DB954".toColorInt(), // Spotify Green
-        "#AB47BC".toColorInt(), // Purple
-        "#29B6F6".toColorInt(), // Cyan
-        "#FFA726".toColorInt(), // Orange
-        "#EC407A".toColorInt()  // Hot Pink
-    )
 
     @SuppressLint("NotifyDataSetChanged")
     fun updatePlayers(newPlayers: List<Player>) {
@@ -72,8 +62,8 @@ class PlayerVotingAdapter(
         fun bind(player: Player, position: Int) {
             nameText.text = player.displayName
 
-            // Assign a unique color to each player based on position
-            val accentColor = playerColors[position % playerColors.size]
+            // Assign matching unique color to each player from PlayerColors
+            val accentColor = PlayerColors.getColorForPlayer(player, position)
             val isSelected = selectedPlayerIds.contains(player.endpointID)
 
             if (isSelected) {
