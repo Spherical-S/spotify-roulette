@@ -53,7 +53,7 @@ object GameManager {
     // =========================================================================
 
     private const val TAG = "GameManager"
-    const val WINNING_SCORE = 50
+    const val WINNING_SCORE = 5
     const val POINTS_CORRECT_GUESS = 3
     const val POINTS_INCORRECT_GUESS = -1
 
@@ -244,7 +244,9 @@ object GameManager {
         }
 
         // Check if remaining connected players have all voted to avoid softlocking active round
-        checkRoundCompletion()
+        if (gameStarted) {
+            checkRoundCompletion()
+        }
     }
 
     // Called by Client when an updated player list is received from the host.
@@ -375,6 +377,7 @@ object GameManager {
             }
             val message = LobbyMessage.create(MessageType.START_GAME)
             lobbyManager.broadcastPayload(message)
+            lobbyManager.stopAdvertising()
             handleGameStarted()
 
             // Start the first round automatically when the game begins
@@ -419,6 +422,7 @@ object GameManager {
     // Called when a round start payload is received (via client network callback or host local start).
     // Updates backend data references and triggers the UI listener ONLY IF the game has officially started.
     fun handleRoundStart(payload: RoundStartPayload) {
+        gameStarted = true
         resetRoundState()
 
         // Set backend round state
@@ -471,13 +475,13 @@ object GameManager {
 
         val voter = connectedPlayers.find { it.endpointID == voterEndpointId }
         if (voter == null) {
-            Log.w(TAG, "registerVote ignored: unknown voter endpoint ID '$voterEndpointId'")
+            Log.d(TAG, "registerVote ignored: unknown voter endpoint ID '$voterEndpointId'")
             return
         }
 
         // Ignore duplicate votes from the same player in the current round
         if (currentRoundRegisteredVotes.keys.any { it.endpointID == voterEndpointId }) {
-            Log.w(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
+            Log.d(TAG, "Duplicate vote ignored for player '${voter.displayName}'")
             return
         }
 
@@ -616,6 +620,8 @@ object GameManager {
     // Called when a game over payload is received (via client network callback or host local finish).
     fun handleGameOver(payload: GameOverPayload) {
         Log.i(TAG, "handleGameOver() received! Winner: ${payload.winner.displayName}")
+        gameStarted = false
+        resetRoundState()
         listener?.onGameOver(payload)
     }
 

@@ -157,7 +157,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
 
         ackTimeoutRunnable = Runnable {
             if (!isAckReceived) {
-                Log.w(TAG, "No vote ACK received within 3 seconds. Re-sending vote request...")
+                Log.d(TAG, "No vote ACK received within 3 seconds. Re-sending vote request...")
                 submitVoteWithTimeout(selectedPlayers)
             }
         }
@@ -197,7 +197,7 @@ class GamePlayActivity : AppCompatActivity(), GameManagerListener {
             btnSubmitVote.text = getString(R.string.vote_recorded)
             votingAdapter.setVotingEnabled(false)
 
-            Toast.makeText(this, getString(R.string.vote_recorded_toast), Toast.LENGTH_SHORT).show()
+            // Toast.makeText(this, getString(R.string.vote_recorded_toast), Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -39,15 +39,20 @@ class LobbyManager(context: Context) {
     // Handles incoming connection requests from prospective client players.
     private val hostConnectionLifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
-            Log.d(TAG, "Host received connection request from endpoint: $endpointId")
-            acceptConnection(endpointId, hostPayloadCallback)
+            if (GameManager.gameStarted) {
+                Log.d(TAG, "Host rejected connection request from $endpointId: Game already started")
+                rejectConnection(endpointId)
+            } else {
+                Log.d(TAG, "Host received connection request from endpoint: $endpointId")
+                acceptConnection(endpointId, hostPayloadCallback)
+            }
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
             if (result.status.statusCode == ConnectionsStatusCodes.STATUS_OK) {
                 Log.i(TAG, "Client connected successfully: $endpointId")
                 connectedEndpoints.add(endpointId)
-                GameManager.notifyStatusMessage("Player Connected!")
+                // GameManager.notifyStatusMessage("Player Connected!")
             } else {
                 Log.d(TAG, "Connection to client failed: ${result.status.statusCode}")
             }
@@ -57,7 +62,7 @@ class LobbyManager(context: Context) {
             Log.i(TAG, "Client disconnected: $endpointId")
             connectedEndpoints.remove(endpointId)
             GameManager.removePlayerByEndpointId(endpointId)
-            GameManager.notifyStatusMessage("Player Disconnected")
+            // GameManager.notifyStatusMessage("Player Disconnected")
         }
     }
 
@@ -87,7 +92,7 @@ class LobbyManager(context: Context) {
                                     Log.i(TAG, "Host received batch of ${incomingSongs.size} songs from player '${player.displayName}' ($endpointId)")
                                     GameManager.addPlayerSongs(player, incomingSongs)
                                 } else {
-                                    Log.w(TAG, "Host received batch of ${incomingSongs.size} songs from unknown endpoint: $endpointId")
+                                    Log.d(TAG, "Host received batch of ${incomingSongs.size} songs from unknown endpoint: $endpointId")
                                 }
                             }
                         }
@@ -114,7 +119,7 @@ class LobbyManager(context: Context) {
     private val clientDiscoveryCallback = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
             Log.d(TAG, "Found host lobby. endpointId: $endpointId)")
-            GameManager.notifyStatusMessage("Connecting to ${info.endpointName}...")
+            // GameManager.notifyStatusMessage("Connecting to ${info.endpointName}...")
 
             val myDisplayName = CurrentUser.displayName ?: "Player"
             requestConnection(myDisplayName, endpointId)
@@ -138,7 +143,7 @@ class LobbyManager(context: Context) {
                 Log.i(TAG, "Connected to host successfully: $endpointId")
                 hostEndpointId = endpointId
                 connectedEndpoints.add(endpointId)
-                GameManager.notifyStatusMessage("Connected!")
+                // GameManager.notifyStatusMessage("Connected!")
                 stopDiscovery()
 
                 // Send local player details to the host as a PLAYER_JOIN message
@@ -150,7 +155,7 @@ class LobbyManager(context: Context) {
                 GameManager.syncLocalSongsWithHost()
             } else {
                 Log.d(TAG, "Failed to connect to host. Status code: ${result.status.statusCode}")
-                GameManager.notifyStatusMessage("Connection failed")
+                // GameManager.notifyStatusMessage("Connection failed")
             }
         }
 
@@ -265,6 +270,10 @@ class LobbyManager(context: Context) {
 
     fun acceptConnection(endpointId: String, payloadCallback: PayloadCallback) {
         connectionsClient.acceptConnection(endpointId, payloadCallback)
+    }
+
+    fun rejectConnection(endpointId: String) {
+        connectionsClient.rejectConnection(endpointId)
     }
 
     fun requestConnection(myName: String, endpointId: String) {

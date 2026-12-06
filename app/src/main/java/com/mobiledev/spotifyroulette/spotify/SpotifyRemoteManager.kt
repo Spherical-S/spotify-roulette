@@ -5,6 +5,8 @@ import android.util.Log
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
 import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.protocol.client.Subscription
+import com.spotify.protocol.types.PlayerState
 
 // Object for handling Spotify App Remote.
 // Keyword "object" instead of "class" makes this a singleton. There will only be one
@@ -17,6 +19,9 @@ object SpotifyRemoteManager {
 
     // Holds a pending track URI to play once connection completes asynchronously
     private var pendingTrackUri: String? = null
+
+    // Holds an active subscription listening for player state to seek to halfway point
+    private var seekSubscription: Subscription<PlayerState>? = null
 
     // Requests to connect to the users local Spotify app. Returns true if the connection
     // is successful or false if there was a failure
@@ -41,7 +46,7 @@ object SpotifyRemoteManager {
 
                 // Play any track that was queued while Spotify was connecting
                 pendingTrackUri?.let { uri ->
-                    appRemote.playerApi.play(uri)
+                    playTrack(uri)
                     Log.d(TAG, "Playing queued track on connect: $uri")
                     pendingTrackUri = null
                 }
@@ -68,10 +73,27 @@ object SpotifyRemoteManager {
 
         val remote = spotifyAppRemote
         if (remote != null && remote.isConnected) {
+            seekSubscription?.cancel()
+            seekSubscription = null
+
             remote.playerApi.play(uri)
             Log.d(TAG, "Playing track: $uri")
+
+            seekSubscription = remote.playerApi.subscribeToPlayerState()?.setEventCallback { playerState ->
+                val track = playerState?.track
+                if (track != null && track.uri == uri) {
+                    val duration = track.duration
+                    if (duration > 0) {
+                        val halfwayPosition = duration / 2
+                        remote.playerApi.seekTo(halfwayPosition)
+                        Log.d(TAG, "Seeked track $uri to halfway point ($halfwayPosition ms)")
+                    }
+                    seekSubscription?.cancel()
+                    seekSubscription = null
+                }
+            }
         } else {
-            Log.w(TAG, "SpotifyAppRemote is connecting... Queueing track $uri for playback on connect")
+            Log.d(TAG, "SpotifyAppRemote is connecting... Queueing track $uri for playback on connect")
             pendingTrackUri = uri
         }
     }
@@ -86,6 +108,8 @@ object SpotifyRemoteManager {
     }
 
     fun disconnect() {
+        seekSubscription?.cancel()
+        seekSubscription = null
         spotifyAppRemote?.let {
             SpotifyAppRemote.disconnect(it)
         }
