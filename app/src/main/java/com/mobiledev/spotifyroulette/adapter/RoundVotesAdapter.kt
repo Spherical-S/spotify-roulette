@@ -3,7 +3,9 @@ package com.mobiledev.spotifyroulette.adapter
 import android.annotation.SuppressLint
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
+import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +20,8 @@ class RoundVotesAdapter(
     private var scores: List<PlayerScore> = emptyList(),
     private var correctOwners: List<Player> = emptyList()
 ) : RecyclerView.Adapter<RoundVotesAdapter.ViewHolder>() {
+
+    private val expandedPlayerIds = mutableSetOf<String>()
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val textPlayerName: TextView = view.findViewById(R.id.textPlayerName)
@@ -46,6 +50,35 @@ class RoundVotesAdapter(
             holder.textVotedFor.text = context.getString(R.string.voted_for_players, votedForNames.joinToString(", "))
         } else {
             holder.textVotedFor.text = context.getString(R.string.voted_for_nobody)
+        }
+
+        // Toggle maxLines and ellipsize based on expansion state
+        val isExpanded = expandedPlayerIds.contains(item.player.endpointID)
+        if (isExpanded) {
+            holder.textVotedFor.maxLines = Int.MAX_VALUE
+            holder.textVotedFor.ellipsize = null
+        } else {
+            holder.textVotedFor.maxLines = 1
+            holder.textVotedFor.ellipsize = TextUtils.TruncateAt.END
+        }
+
+        holder.itemView.setOnClickListener {
+            val adapterPos = holder.bindingAdapterPosition
+            if (adapterPos != RecyclerView.NO_POSITION) {
+                val currentlyExpanded = expandedPlayerIds.contains(item.player.endpointID)
+                (holder.itemView.parent as? ViewGroup)?.let { parent ->
+                    TransitionManager.beginDelayedTransition(parent)
+                }
+                if (currentlyExpanded) {
+                    expandedPlayerIds.remove(item.player.endpointID)
+                    holder.textVotedFor.maxLines = 1
+                    holder.textVotedFor.ellipsize = TextUtils.TruncateAt.END
+                } else {
+                    expandedPlayerIds.add(item.player.endpointID)
+                    holder.textVotedFor.maxLines = Int.MAX_VALUE
+                    holder.textVotedFor.ellipsize = null
+                }
+            }
         }
 
         // Calculate points breakdown (including speed bonus)
@@ -101,6 +134,7 @@ class RoundVotesAdapter(
     fun updateScores(newScores: List<PlayerScore>, newCorrectOwners: List<Player> = emptyList()) {
         scores = newScores
         correctOwners = newCorrectOwners
+        expandedPlayerIds.clear()
         notifyDataSetChanged()
     }
 }
