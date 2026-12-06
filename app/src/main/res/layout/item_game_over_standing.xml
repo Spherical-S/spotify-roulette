@@ -28,6 +28,14 @@
             android:textStyle="bold"
             tools:text="1st 🥇" />
 
+        <ImageView
+            android:id="@+id/imgGameOverProfilePic"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@null"
+            tools:src="@drawable/ic_default_profile" />
+
         <TextView
             android:id="@+id/textPlayerName"
             android:layout_width="0dp"

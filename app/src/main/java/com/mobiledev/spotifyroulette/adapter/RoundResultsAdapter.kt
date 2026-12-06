@@ -4,8 +4,11 @@ import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import coil.transform.CircleCropTransformation
 import com.google.android.material.card.MaterialCardView
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.model.PlayerScore
@@ -17,7 +20,7 @@ class RoundResultsAdapter(
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val textBarScore: TextView = view.findViewById(R.id.textBarScore)
         val viewBarPill: MaterialCardView = view.findViewById(R.id.viewBarPill)
-        val textBarPlayerName: TextView = view.findViewById(R.id.textBarPlayerName)
+        val imgBarPlayerProfile: ImageView = view.findViewById(R.id.imgBarPlayerProfile)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -30,9 +33,15 @@ class RoundResultsAdapter(
         val context = holder.itemView.context
         val item = scores[position]
 
-        // Set score number on top and player name at bottom
+        // Set score number on top and player profile picture at bottom
         holder.textBarScore.text = "${item.totalScore}"
-        holder.textBarPlayerName.text = item.player.displayName
+        holder.imgBarPlayerProfile.load(item.player.profilePicUrl) {
+            crossfade(true)
+            placeholder(R.drawable.ic_default_profile)
+            error(R.drawable.ic_default_profile)
+            fallback(R.drawable.ic_default_profile)
+            transformations(CircleCropTransformation())
+        }
 
         // Set matching player color for the vertical bar
         val playerColor = PlayerColors.getColorForPlayer(item.player, position)

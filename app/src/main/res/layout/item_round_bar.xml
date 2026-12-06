@@ -31,18 +31,13 @@
         app:cardElevation="0dp"
         app:strokeWidth="0dp" />
 
-    <!-- Player Name underneath -->
-    <TextView
-        android:id="@+id/textBarPlayerName"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+    <!-- Player Profile Picture underneath bar -->
+    <ImageView
+        android:id="@+id/imgBarPlayerProfile"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:layout_marginTop="8dp"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif"
-        android:gravity="center"
-        android:maxLines="1"
-        android:textColor="@color/white"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:contentDescription="@null"
+        tools:src="@drawable/ic_default_profile" />
 
 </LinearLayout>

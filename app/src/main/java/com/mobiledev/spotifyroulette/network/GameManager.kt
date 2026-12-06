@@ -193,7 +193,12 @@ object GameManager {
         resetState()
         isHost = true
 
-        val player = Player(endpointID = "HOST_LOCAL", displayName = localDisplayName, isHost = true)
+        val player = Player(
+            endpointID = "HOST_LOCAL",
+            displayName = localDisplayName,
+            profilePicUrl = CurrentUser.profilePicUrl,
+            isHost = true
+        )
         localPlayer = player
         hostPlayer = player
         connectedPlayers.add(player)
@@ -212,7 +217,12 @@ object GameManager {
         isHost = false
         hostPlayer = null
 
-        val player = Player(endpointID = "CLIENT_LOCAL", displayName = localDisplayName, isHost = false)
+        val player = Player(
+            endpointID = "CLIENT_LOCAL",
+            displayName = localDisplayName,
+            profilePicUrl = CurrentUser.profilePicUrl,
+            isHost = false
+        )
         localPlayer = player
         connectedPlayers.add(player)
 

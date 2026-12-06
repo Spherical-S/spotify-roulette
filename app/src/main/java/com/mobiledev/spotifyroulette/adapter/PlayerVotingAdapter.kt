@@ -5,9 +5,12 @@ import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import coil.transform.CircleCropTransformation
 import com.google.android.material.card.MaterialCardView
 import com.mobiledev.spotifyroulette.R
 import com.mobiledev.spotifyroulette.network.model.Player
@@ -58,9 +61,18 @@ class PlayerVotingAdapter(
     inner class PlayerViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val card: MaterialCardView = itemView.findViewById(R.id.playerVoteCard)
         private val nameText: TextView = itemView.findViewById(R.id.playerVoteNameText)
+        private val profilePicImage: ImageView = itemView.findViewById(R.id.playerVoteProfilePic)
 
         fun bind(player: Player, position: Int) {
             nameText.text = player.displayName
+
+            profilePicImage.load(player.profilePicUrl) {
+                crossfade(true)
+                placeholder(R.drawable.ic_default_profile)
+                error(R.drawable.ic_default_profile)
+                fallback(R.drawable.ic_default_profile)
+                transformations(CircleCropTransformation())
+            }
 
             // Assign matching unique color to each player from PlayerColors
             val accentColor = PlayerColors.getColorForPlayer(player, position)
