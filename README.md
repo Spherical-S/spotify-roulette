@@ -26,8 +26,9 @@ One player hosts the lobby while nearby friends seamlessly discover and join the
 
 <details>
   <summary><b>Watch Gameplay Demo Video</b></summary>
-  <br>
-  <video src="docs/media/SpotifyRouletteDemo.mp4" controls width="100%"></video>
+
+https://github.com/user-attachments/assets/759cb1d9-6419-405d-b03e-ffe1b05a4b06
+
 </details>
 
 ---
@@ -70,9 +71,9 @@ One player hosts the lobby while nearby friends seamlessly discover and join the
 
 This project was engineered as a collaborative effort.
 
-- **[Anush Matevosyan]** - [GitHub](https://github.com/anush-matevosyan) • [LinkedIn](https://www.linkedin.com/in/anush-matevosyan/)
-- **[Sadiq Shahid]** - [GitHub](https://github.com/Spherical-S) • [LinkedIn](https://www.linkedin.com/in/sadiqshahid/)
-- **[Viktorya Hovhannisyan]** - [GitHub](https://github.com/viktoryahovhannisyan) • [LinkedIn](https://www.linkedin.com/in/viktoryahovhannisyan/)
+- **Anush Matevosyan** - [GitHub](https://github.com/anush-matevosyan) • [LinkedIn](https://www.linkedin.com/in/anush-matevosyan/)
+- **Sadiq Shahid** - [GitHub](https://github.com/Spherical-S) • [LinkedIn](https://www.linkedin.com/in/sadiqshahid/)
+- **Viktorya Hovhannisyan** - [GitHub](https://github.com/viktoryahovhannisyan) • [LinkedIn](https://www.linkedin.com/in/viktoryahovhannisyan/)
 
 ---
 
