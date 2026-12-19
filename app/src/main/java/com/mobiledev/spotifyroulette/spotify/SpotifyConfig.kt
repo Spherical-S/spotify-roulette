@@ -1,10 +1,12 @@
 package com.mobiledev.spotifyroulette.spotify
 
+import com.mobiledev.spotifyroulette.BuildConfig
+
 // Specify constants that are used with Spotify related logic
 object SpotifyConfig {
-    const val CLIENT_ID = "982aa5ce43a04afe8d516ff4398a9fea"
-    const val REDIRECT_URI = "com.mobiledev.spotifyroulette://callback"
-    const val CLIENT_SECRET = "2c965c0800cc4e8891e69319c8cf306e" //shhh
+    const val CLIENT_ID: String = BuildConfig.SPOTIFY_CLIENT_ID
+    const val REDIRECT_URI: String = BuildConfig.SPOTIFY_REDIRECT_URI
+    const val CLIENT_SECRET: String = BuildConfig.SPOTIFY_CLIENT_SECRET
 
     val SCOPES = arrayOf(
         "app-remote-control",

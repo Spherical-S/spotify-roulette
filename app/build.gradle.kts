@@ -1,6 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+val envProperties = Properties().apply {
+    val envFile = rootProject.file(".env")
+    if (envFile.exists()) {
+        envFile.inputStream().use { load(it) }
+    } else {
+        val localPropFile = rootProject.file("local.properties")
+        if (localPropFile.exists()) {
+            localPropFile.inputStream().use { load(it) }
+        }
+    }
+}
+
+val spotifyClientId = envProperties.getProperty("SPOTIFY_CLIENT_ID")
+    ?: System.getenv("SPOTIFY_CLIENT_ID")
+    ?: ""
+val spotifyClientSecret = envProperties.getProperty("SPOTIFY_CLIENT_SECRET")
+    ?: System.getenv("SPOTIFY_CLIENT_SECRET")
+    ?: ""
+val spotifyRedirectUri = envProperties.getProperty("SPOTIFY_REDIRECT_URI")
+    ?: System.getenv("SPOTIFY_REDIRECT_URI")
+    ?: "com.mobiledev.spotifyroulette://callback"
 
 android {
     namespace = "com.mobiledev.spotifyroulette"
@@ -16,6 +40,14 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"$spotifyClientSecret\"")
+        buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"$spotifyRedirectUri\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
