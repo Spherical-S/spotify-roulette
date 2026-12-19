@@ -8,11 +8,11 @@
 
 **Spotify Roulette** transforms your group's music taste into a competitive local multiplayer game. Built for 2 to 5 players, the app syncs each player's Spotify library (Saved Tracks, Top Tracks, and Playlists) without requiring external servers. 
 
-One player hosts the lobby while nearby friends seamlessly discover and join the room over local wireless connectivity. Once the game begins, the host's device streams a random mystery track from the combined music pool. Players inspect and listen to the active song and vote on which friend(s) have that track in their Spotify library.
+One player hosts the lobby while nearby friends seamlessly discover and join the room over local wireless connectivity. Once the game begins, the host's device streams a random mystery track from the combined music pool. Players inspect and listen to the active song and vote on which friend(s) they think have that track in their Spotify library.
 
 ### Gameplay Flow
 1. **Lobby Setup:** The host creates a lobby while nearby players discover and join using peer-to-peer (serverless) connection.
-2. **Library Aggregation:** The app pulls and aggregates tracks from each player's Spotify account.
+2. **Library Aggregation:** The app pulls and combines tracks from each player's Spotify account into a centralized song pool.
 3. **Listen & Guess:** A track plays on the host's device. Players select all group members they believe own the track.
 4. **Scoring & Leaderboards:** Points are awarded for correct guesses (+3) and deducted for incorrect guesses (-1), along with speed bonuses for players who vote faster. The first player to reach 50 points wins!
 
@@ -46,14 +46,14 @@ One player hosts the lobby while nearby friends seamlessly discover and join the
 ## Technical Highlights
 
 ### Architecture & System Design
-- **Language & Framework:** Built 100% in **Kotlin** targeting Android API Level 37 (Min SDK 24).
+- **Language & Framework:** Built 100% in Kotlin targeting Android API Level 37 (Min SDK 24).
 - **Core State Managers:**
   - `GameManager`: Centralized singleton controlling overall game lifecycle, track-to-owner mappings, voting & scoring calculations, round timers, and UI state broadcasting via `GameManagerListener`.
-  - `LobbyManager`: Encapsulates low-level P2P networking via Google Nearby Connections API (`P2P_STAR`), managing device advertising, discovery, connection lifecycles, and binary JSON message transmission between host and clients.
-  - `SpotifyAuthManager`: Handles Spotify OAuth 2.0 PKCE authentication, preference session storage, token expiration checks, and implements OkHttp `Authenticator` for silent background token refreshing on HTTP 401 errors.
-  - `SpotifyRemoteManager`: Manages local playback via the Spotify App Remote SDK, handling asynchronous app connections, queued playback, and subscriber callbacks to seek tracks to their 50% midpoint.
+  - `LobbyManager`: Encapsulates low-level P2P networking via Google Nearby Connections API, managing device advertising, discovery, connection lifecycles, and JSON message transmission between host and clients.
+  - `SpotifyAuthManager`: Handles Spotify OAuth authentication.
+  - `SpotifyRemoteManager`: Manages local playback via the Spotify App Remote SDK.
   - `SongCollectionService`: Asynchronously fetches and aggregates music from Spotify REST endpoints (Saved Tracks, Top Tracks, User Playlists) using randomized batch sampling.
-- **Asynchronous Execution & Thread Safety:** Heavy use of **Kotlin Coroutines**, `lifecycleScope`, and thread-safe concurrent collections (`ConcurrentHashMap`, `CopyOnWriteArrayList`) to manage network data pipelines and state synchronization without blocking the UI thread.
+- **Asynchronous Execution & Thread Safety:** Thread-safe concurrent collections to manage network data pipelines and state synchronization without blocking the UI thread.
 
 ### Peer-to-Peer Networking (Google Nearby Connections)
 - Operates on a **Star Network Topology** (`Strategy.P2P_STAR`) using Google Play Services Nearby Connections API over Wi-Fi Direct and Bluetooth.
