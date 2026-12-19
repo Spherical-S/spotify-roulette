@@ -1,4 +1,4 @@
-# Spotify Roulette 🎵🎲
+# 🎵 Spotify Roulette 🎵
 
 > A multiplayer music guessing game for Android that connects nearby friends to guess whose Spotify library a mystery song belongs to.
 
@@ -25,7 +25,7 @@ One player hosts the lobby while nearby friends seamlessly discover and join the
 | ![Login Screen](docs/media/login.png) | ![Lobby Screen](docs/media/lobby.png) | ![Voting Screen](docs/media/voting.png) | ![Round Results](docs/media/roundresults.png) | ![Game Over](docs/media/gameover.png) |
 
 <details>
-  <summary>📹 <b>Watch Gameplay Demo Video</b></summary>
+  <summary><b>Watch Gameplay Demo Video</b></summary>
   <br>
   <video src="docs/media/SpotifyRouletteDemo.mp4" controls width="100%"></video>
 </details>
@@ -71,7 +71,7 @@ One player hosts the lobby while nearby friends seamlessly discover and join the
 This project was engineered as a collaborative effort.
 
 - **[Anush Matevosyan]** - [GitHub](https://github.com/anush-matevosyan) • [LinkedIn](https://www.linkedin.com/in/anush-matevosyan/)
-- **[Sadiq Shahid]** - [GitHub](https://github.com/your-username) • [LinkedIn](https://www.linkedin.com/in/sadiqshahid/)
+- **[Sadiq Shahid]** - [GitHub](https://github.com/Spherical-S) • [LinkedIn](https://www.linkedin.com/in/sadiqshahid/)
 - **[Viktorya Hovhannisyan]** - [GitHub](https://github.com/viktoryahovhannisyan) • [LinkedIn](https://www.linkedin.com/in/viktoryahovhannisyan/)
 
 ---
